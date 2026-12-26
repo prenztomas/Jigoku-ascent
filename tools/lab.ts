@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import { Character, unpack } from '../src/view/character'; import { Post } from '../src/view/post'; import K from '../src/view/models/kaouma'; import D from '../src/view/models/dummy'; import { kaoumaFace, nohFace, kaimaFace, SHAPE, type Mood } from '../src/view/faces'; import { P, poseFor } from '../src/view/poses';
+import * as THREE from 'three'; import { Character, unpack } from '../src/view/character'; import { Post } from '../src/view/post'; import K from '../src/view/models/kaouma'; import D from '../src/view/models/dummy'; import { kaoumaFace, nohFace, kaimaFace, SHAPE, KAIMA_SHAPE, type Mood, type KaimaMood } from '../src/view/faces'; import { P, poseFor } from '../src/view/poses';
 await unpack(K, D);
 const c = document.getElementById('c') as HTMLCanvasElement, gl = new THREE.WebGLRenderer({ canvas: c, antialias: false }); gl.setSize(1920, 1080, false); gl.shadowMap.enabled = true; gl.toneMapping = THREE.NoToneMapping; gl.autoClear = false;
 const post = new Post(gl); post.size(1920, 1080); post.fin.uniforms.wood.value = 0; const s = new THREE.Scene(); s.background = new THREE.Color('#12262c');
@@ -20,11 +20,11 @@ const face = kaoumaFace('calm');
 
 let A: Character | undefined;
 (window as any).pose = (o: any) => { // {mv,t,pos,look,fov,face,turn,glow,aura}
-  if (A) s.remove(A.group); A = new Character('k', K, kaoumaFace(o.face ?? 'calm'), kaimaFace()); s.add(A.group); s.background = new THREE.Color(o.bg ?? (o.k ? '#2a1836' : '#1f3d42'));
+  if (A) s.remove(A.group); A = new Character('k', K, kaoumaFace(o.face ?? 'calm'), kaimaFace(o.kf)); s.add(A.group); s.background = new THREE.Color(o.bg ?? (o.k ? '#2a1836' : '#1f3d42'));
   const st = o.mv ? 'move' : 'idle'; for (let i = 0; i < 60; i++) A.apply(poseFor(st, 0, 0, o.mv ?? '', 0, 0, 0, '', 0), 0, 0, 1 / 60, 0.2);
   for (let t = 0; t <= (o.t ?? 0); t++) A.apply(poseFor(st, t, 0, o.mv ?? '', 0, 0, 0, '', 0), 0, 0, 1 / 60, 0.2);
-  A.group.rotation.y = o.turn ?? 0; if (o.k) { A.u.uKaima.value = o.k; A.u.uRim.value.set('#c85ad8'); A.u.uFlame.value = 1; A.flames.forEach(f => { f.visible = true; }); } if (o.glow) A.u.uGlow.value = o.glow; if (o.aura) A.u.uAura.value = o.aura;
-  cam.fov = o.fov ?? 28; cam.updateProjectionMatrix(); cam.position.set(...(o.pos ?? [0, 1.15, 4.4]) as [number, number, number]); cam.lookAt(...(o.look ?? [0.1, .95, 0]) as [number, number, number]); A.express(kaoumaFace(o.face ?? 'calm'), SHAPE[(o.face ?? 'calm') as Mood]); A.u.uFaceL.value.set(0.5, 0.62, 0.72).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), o.turn ?? 0); A.u.uOpen.value = o.open ?? 0; post.render(s, cam); return c.toDataURL('image/png');
+  A.group.rotation.y = o.turn ?? 0; if (o.k) { A.u.uKaima.value = o.k; A.u.uRim.value.set('#c85ad8'); A.u.uFlame.value = o.kf ? 0 : 1; A.flames.forEach(f => { f.visible = !o.kf; }); } if (o.glow) A.u.uGlow.value = o.glow; if (o.aura) A.u.uAura.value = o.aura;
+  cam.fov = o.fov ?? 28; cam.updateProjectionMatrix(); cam.position.set(...(o.pos ?? [0, 1.15, 4.4]) as [number, number, number]); cam.lookAt(...(o.look ?? [0.1, .95, 0]) as [number, number, number]); A.express(kaoumaFace(o.face ?? 'calm'), o.kf ? KAIMA_SHAPE[o.kf as KaimaMood] : SHAPE[(o.face ?? 'calm') as Mood]); A.u.uFaceL.value.set(0.5, 0.62, 0.72).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), o.turn ?? 0); A.u.uOpen.value = o.open ?? 0; post.render(s, cam); return c.toDataURL('image/png');
 };
 
 const bl = new THREE.DirectionalLight('#58ffb0', 1.6); bl.position.set(-4, 3, -4); s.add(bl);

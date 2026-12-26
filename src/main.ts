@@ -9,7 +9,7 @@ import { Fx, PAL } from './view/fx';
 import { Brush, INKS, Stroke, mat } from './view/brush';
 import { Physics } from './view/physics';
 import { Ghost, SpiritFist } from './view/ghost';
-import { SHAPE, kaimaFace, kaoumaFace, nohFace, type Mood } from './view/faces';
+import { KAIMA_SHAPE, SHAPE, kaimaFace, kaoumaFace, nohFace, type KaimaMood, type Mood } from './view/faces';
 import { MOVE_POSES, poseFor, track } from './view/poses';
 import { BI } from './view/rig';
 import K from './view/models/kaouma';
@@ -32,7 +32,8 @@ const canvas = $<HTMLCanvasElement>('#c'), gl = new THREE.WebGLRenderer({ canvas
 gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.toneMapping = THREE.NoToneMapping; gl.autoClear = false;
 const post = new Post(gl), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 90), stage = new Stage(scene), fx = new Fx(), brush = new Brush(), audio = new Audio(), input = new Input(), dummy = new Dummy();
 const faces = Object.fromEntries((Object.keys(SHAPE) as Mood[]).map(m => [m, kaoumaFace(m)])) as unknown as Record<Mood, THREE.Texture>;
-const A = new Character('k', K, faces.calm, kaimaFace()), B = new Character('d', D, nohFace()), ghost = new Ghost(K), fists = [new SpiritFist()], C = [A, B];
+const kaimas = { grin: kaimaFace('grin'), calm: kaimaFace('calm'), rage: kaimaFace('rage') };
+const A = new Character('k', K, faces.calm, kaimas.grin), B = new Character('d', D, nohFace()), ghost = new Ghost(K), fists = [new SpiritFist()], C = [A, B];
 A.u.uRim.value.set('#8fe8d8'); scene.add(A.group, B.group, ghost.c.group, fists[0].m, fx.root, brush.root);
 const comet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat('comet', INKS.kaima)); comet.renderOrder = 12; comet.visible = false; scene.add(comet);
 const LIMBS = [BI.haL, BI.haR, BI.ftL, BI.ftR], trails = LIMBS.map(() => new Stroke()), last = LIMBS.map(() => new THREE.Vector3()); trails.forEach(t => scene.add(t.mesh));
@@ -126,7 +127,9 @@ function mood(): Mood {
   }
   return smug > 0 || q.st === 'down' || q.st === 'splat' || q.hp <= 0 ? 'smirk' : Math.abs(p.x - q.x) < 170 ? 'calm' : (clock % 9) > 6.2 ? 'smirk' : 'calm';
 }
-let smug = 0;
+let smug = 0, tilt = 0; // tilt: he cocks his head when he is pleased with himself
+/** Kaima grins while he builds it up, roars when it lands, and looks down on what is left */
+function possessed(): KaimaMood { const p = s.p[0]; if (s.cine > 0) return s.cine > 12 ? 'grin' : 'rage'; return p.st === 'move' && p.t < MOVES[p.mv].startup + 16 ? 'rage' : p.st === 'move' ? 'grin' : 'calm'; }
 
 // ---------- drawing ----------
 const tmp = V(0, 0, 0), dirv = V(0, 0, 0), boxM = [0x36e07a, 0x4aa8ff, 0xff3344].map(c => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.38, depthTest: false })); m.renderOrder = 30; m.visible = false; scene.add(m); return m; });
@@ -161,9 +164,9 @@ function draw(dt: number) {
     const P = poseFor(p.st, t, p.stun, p.mv, p.walk, clock + i * 1.3, p.vy, kinds[i], p.y), jig = s.stop > 0 && (p.st === 'hit' || p.st === 'air' || p.st === 'block' || p.st === 'crush' || p.st === 'splat') ? (Math.random() - 0.5) * 0.045 : 0;
     const dx = (p.x - prevX[i]) / 100 * p.face, dy = (p.y - prevY[i]) / 100; prevX[i] = p.x; prevY[i] = p.y;
         c.group.scale.x = p.face; c.group.position.set(p.x / 100 + jig, p.y / 100, p.st === 'step' ? Math.sin(Math.min(1, p.t / 26) * Math.PI) * (i ? -0.7 : 0.7) : i ? -0.02 : 0.02);
-    c.apply(P, Math.abs(dx) > 1 ? 0 : dx, Math.abs(dy) > 1 ? 0 : dy, dt, 0.35 + (kaima && !i ? 1.6 : 0)); c.u.uTime.value = clock; c.u.uFlash.value *= Math.exp(-dt * 22); c.group.updateMatrixWorld(true); shade(i);
+    c.apply(P, Math.abs(dx) > 1 ? 0 : dx, Math.abs(dy) > 1 ? 0 : dy, dt, 0.35 + (kaima && !i ? 1.6 : 0)); if (!i) { const want = p.st === 'idle' ? (kaima > 0.35 ? 0.16 : A.u.uExp.value.x * (A.u.uShout.value ? 0 : 0.09)) : 0; tilt += (want - tilt) * (1 - Math.exp(-dt * 7)); c.bone(BI.head).rotateX(-tilt); } c.u.uTime.value = clock; c.u.uFlash.value *= Math.exp(-dt * 22); c.group.updateMatrixWorld(true); shade(i);
   });
-  const p = s.p[0], fcs = mood(); A.express(faces[fcs], SHAPE[fcs], 1 - Math.exp(-dt * 18)); for (const c of C) c.u.uFaceL.value.set(0.5 * c.group.scale.x, 0.62, 0.72).normalize();
+  const p = s.p[0], fcs = mood(); if (kaima > 0.35) { const k = possessed(); A.express(faces[fcs], KAIMA_SHAPE[k], 1 - Math.exp(-dt * 18), kaimas[k]); } else A.express(faces[fcs], SHAPE[fcs], 1 - Math.exp(-dt * 18)); for (const c of C) c.u.uFaceL.value.set(0.5 * c.group.scale.x, 0.62, 0.72).normalize();
   A.u.uKaima.value = kaima; A.u.uRim.value.set('#8fe8d8').lerp(new THREE.Color('#c85ad8'), kaima); const full = p.reiki >= REIKI_MAX ? 0.2 + 0.1 * Math.sin(clock * 9) : 0; A.u.uGlow.value = 1 + (full ? 2.5 : 0); const fl = Math.max(full * 1.6, kaima); A.u.uFlame.value += (fl - A.u.uFlame.value) * 0.2; A.flames.forEach(f => { f.visible = A.u.uFlame.value > 0.05; }); A.u.uFlameA.value.set(kaima > 0.3 ? '#e01838' : '#7fe0ae'); A.u.uFlameB.value.set(kaima > 0.3 ? '#4a14a8' : '#1f7a52');
   // ribbons follow whichever limb is really moving
   LIMBS.forEach((b, i) => { tmp.setFromMatrixPosition(A.bone(b).matrixWorld); dirv.copy(tmp).sub(last[i]); const v = dirv.length() / Math.max(dt, 1 / 240); last[i].copy(tmp); if (dt <= 0 || s.stop > 0 && p.st === 'move') return; const on = p.st === 'move' && s.cine <= 0 ? THREE.MathUtils.smoothstep(v, 4, 9) : 0; const w = V(-dirv.y, dirv.x, 0); if (w.lengthSq() < 1e-8) w.set(0, 1, 0); trails[i].color(kaima > 0.4 ? INKS.kaima : p.power > 1 ? INKS.gold : INKS.jade); trails[i].push(tmp, w.normalize().multiplyScalar((i > 1 ? 0.24 : 0.19) * (p.power > 1 ? 1.35 : 1)), on, dt); });
@@ -187,7 +190,7 @@ function size() { const r = { width: canvas.clientWidth, height: canvas.clientHe
 function portraits() {
   const sc = new THREE.Scene(); sc.background = new THREE.Color('#050308'); const l = new THREE.DirectionalLight('#fff', 3.4); l.position.set(3, 3, 3.5); sc.add(l, new THREE.HemisphereLight('#889', '#223', 0.5)); const old = A.group.parent!; sc.add(A.group); A.express(faces.shout, SHAPE.shout); A.group.scale.x = 1; A.group.position.set(0, 0, 0);
   for (let i = 0; i < 20; i++) A.apply(poseFor('idle', 0, 0, '', 0, 0, 0, '', 0), 0, 0, 1 / 60); const hd = A.bone(BI.head).position.clone(), q = A.bone(BI.head).quaternion, f = V(1, 0, 0).applyQuaternion(q), eye = hd.clone().add(V(0.1, 0.052, 0).multiplyScalar(A.headScale).applyQuaternion(q)); const c = new THREE.PerspectiveCamera(10, 16 / 9, 0.05, 10); c.position.copy(eye).addScaledVector(f, 1.35).add(V(0, -0.05, 0.22)); c.lookAt(eye);
-  gl.setSize(1280, 720, false); post.size(1280, 720); for (const k of [0, 1]) { A.u.uKaima.value = k; post.fin.uniforms.wood.value = 0; post.render(sc, c); const im = print(canvas, 0, 190, 1280, 330, '#050a08', k ? '#c3102e' : '#118a50', '#f4ecd8'); if (k) eyesK = im; else eyesG = im; } old.add(A.group); post.fin.uniforms.wood.value = 1; size();
+  gl.setSize(1280, 720, false); post.size(1280, 720); for (const k of [0, 1]) { A.u.uKaima.value = k; if (k) A.express(faces.shout, KAIMA_SHAPE.grin, 1, kaimas.grin); post.fin.uniforms.wood.value = 0; post.render(sc, c); const im = print(canvas, 0, 190, 1280, 330, '#050a08', k ? '#c3102e' : '#118a50', '#f4ecd8'); if (k) eyesK = im; else eyesG = im; } old.add(A.group); post.fin.uniforms.wood.value = 1; size();
 }
 
 // ---------- menu ----------

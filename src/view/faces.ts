@@ -14,7 +14,7 @@ const EYES: Record<Mood, [his_left: Eye, his_right: Eye]> = {
   hurt: [{ up: 0, low: 0, bi: -0.0046, bo: -0.0044, r: 1, shut: 1 }, { up: -0.0022, low: 0.0022, bi: -0.0036, bo: 0.0004, r: 0.96 }],
 };
 const S = 512;
-function tex(draw: (c: CanvasRenderingContext2D) => void) { const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d')!; x.scale(2, 2); draw(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }
+function tex(draw: (c: CanvasRenderingContext2D) => void, k = 1) { const c = document.createElement('canvas'); c.width = c.height = S * k; const x = c.getContext('2d')!; x.scale(2 * k, 2 * k); draw(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }
 const poly = (c: CanvasRenderingContext2D, col: string, p: number[][]) => { c.fillStyle = col; c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); };
 const Z = (z: number) => 128 + z * 1280, Y = (y: number) => 256 - (y - 1.57) * 1280;
 function eyes(c: CanvasRenderingContext2D, mood: Mood, white: string, iris: string, ring: string) {
@@ -57,15 +57,50 @@ export function kaoumaFace(mood: Mood) {
     if (!SHAPE[mood][0]) { ln('#2a0e10', 2, [-0.0225, 1.6146], [0, 1.6162], [0.0225, 1.6146]); two(2, [0.0205, 1.6147], [0.0248, 1.6132]); ln('rgba(140,68,56,.42)', 3, [-0.0085, 1.6030], [0, 1.6022], [0.0085, 1.6032]); }
   });
 }
-/** Kaima's mark: his old brow scar tears open into black flame that climbs one side of the face */
-export function kaimaFace() {
+/** Kaima, when he looks out through Kaouma's face: he enjoys this. Same bones, another person behind the eyes */
+export type KaimaMood = 'grin' | 'calm' | 'rage';
+export const KAIMA_SHAPE: Record<KaimaMood, readonly [number, number, number, number]> = { grin: [1, 0, 0, 1], calm: [0, 1.05, 0, 0], rage: [1, 0, 0, 0] };
+type P2 = [number, number];
+/** one brush stroke along a curve: thin where it lands, full in the belly, drawn out to a point */
+function brush(c: CanvasRenderingContext2D, col: string, [a, b, d, e]: [P2, P2, P2, P2], w: number, belly = 0.4) {
+  const L: P2[] = [], R: P2[] = [], n = 28; for (let i = 0; i <= n; i++) {
+    const t = i / n, u = 1 - t, q = (k: 0 | 1) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * d[k] + t * t * t * e[k], g = (k: 0 | 1) => 3 * u * u * (b[k] - a[k]) + 6 * u * t * (d[k] - b[k]) + 3 * t * t * (e[k] - d[k]);
+    const l = Math.hypot(g(0), g(1)) || 1, h = w / 2 * Math.pow(Math.sin(Math.PI * Math.pow(t, Math.log(0.5) / Math.log(belly))), 0.8); L.push([q(0) - g(1) / l * h, q(1) + g(0) / l * h]); R.push([q(0) + g(1) / l * h, q(1) - g(0) / l * h]);
+  } poly(c, col, [...L, ...R.reverse()].map(([z, y]) => [Z(z), Y(y)] as P2));
+}
+export function kaimaFace(mood: KaimaMood = 'grin') {
   return tex(c => {
-    const ink = (p: number[][]) => { const q = p.map(([z, y]) => [Z(z), Y(y)]); c.strokeStyle = '#ff1226'; c.lineWidth = 2.6; c.lineJoin = 'miter'; c.beginPath(); q.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.stroke(); poly(c, '#0a0408', q); };
-    // off the scar on his left: up through the brow, down the cheek
-    ink([[-0.031, 1.735], [-0.04, 1.752], [-0.036, 1.751], [-0.043, 1.768], [-0.026, 1.75], [-0.03, 1.75], [-0.024, 1.736]]); ink([[-0.03, 1.676], [-0.045, 1.655], [-0.041, 1.654], [-0.056, 1.628], [-0.034, 1.65], [-0.037, 1.651], [-0.023, 1.671]]); ink([[-0.05, 1.68], [-0.066, 1.66], [-0.062, 1.659], [-0.074, 1.636], [-0.056, 1.656], [-0.059, 1.657], [-0.043, 1.676]]);
-    ink([[0.036, 1.676], [0.052, 1.654], [0.048, 1.653], [0.062, 1.624], [0.04, 1.648], [0.043, 1.649], [0.028, 1.67]]); ink([[0.054, 1.682], [0.07, 1.664], [0.066, 1.663], [0.078, 1.642], [0.06, 1.66], [0.063, 1.661], [0.047, 1.677]]);
-    eyes(c, 'shout', '#1a0508', '#ff1a2c', '#5a0410');
-  });
+    const M = '#12050a', I = '#08040a'; c.lineJoin = c.lineCap = 'round';
+    const both = (col: string, p: [P2, P2, P2, P2], w: number, belly?: number) => { for (const s of [-1, 1]) brush(c, col, p.map(([z, y]) => [z * s, y]) as [P2, P2, P2, P2], w, belly); };
+    // ---- his marks: the blades of the Kaimaren crest, let loose over the bones of the face
+    for (let k = 0; k < 3; k++) { const t = Math.PI / 2 + k * Math.PI * 2 / 3, at = (r: number, o: number): P2 => [r * Math.cos(t + o), 1.7365 + r * 1.05 * Math.sin(t + o)]; brush(c, M, [at(0.0038, 0.2), at(0.0100, -0.5), at(0.0150, 0.1), at(0.0160, 1.15)], 0.0066, 0.45); } // the crest itself, turning, between the brows and the hair
+    // (past z .06 the picture wraps round the side of the head. The mark along the jaw is drawn in the shader, which can see the side)
+    both(M, [[0.097, 1.706], [0.088, 1.670], [0.062, 1.6610], [0.0290, 1.6685]], 0.0088, 0.52); // under the cheekbone, sweeping in to the nose
+    both(M, [[0.096, 1.686], [0.088, 1.655], [0.068, 1.6470], [0.0460, 1.6520]], 0.0070, 0.5);
+    // ---- eyes
+    for (const s of [-1, 1]) {
+      const lead = s < 0, e = (z: number, y: number): P2 => [Z(s * z), Y(y)], ln = (col: string, w: number, ...p: P2[]) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(...e(...p[0])); if (p.length === 3) c.quadraticCurveTo(...e(...p[1]), ...e(...p[2])); else p.slice(1).forEach(q => c.lineTo(...e(...q))); c.stroke(); };
+      const r = mood === 'rage', k = mood === 'calm', up = k ? (lead ? 0.0006 : -0.0012) : r ? 0.0012 : 0, lo = k ? 0.0010 : r ? -0.0004 : 0.0008, bi = k ? (lead ? 0.0040 : 0.0016) : r ? -0.0022 : 0, bo = k ? (lead ? 0.0065 : -0.0030) : r ? 0.0040 : 0.0015;
+      // the upper lid cuts down toward the nose like a blade. Calm, it only rests
+      const top: P2[] = k ? [[0.0135, 1.6868], [0.021, 1.6925 + up], [0.034, 1.6952 + up], [0.047, 1.6955 + up], [0.0560, 1.6935 + up * 0.5]] : [[0.0125, 1.6845], [0.021, 1.6893 + up], [0.034, 1.6945 + up], [0.047, 1.6978 + up], [0.0565, 1.6985 + up]];
+      const low: P2[] = [[0.0545, 1.6905 + lo], [0.046, 1.6850 + lo], [0.034, 1.6826 + lo], [0.022, 1.6828 + lo], [0.0135, 1.6845]];
+      const brow: P2[] = [[0.0075, 1.6945 + bi], [0.0085, 1.7012 + bi], [0.021, 1.7052 + bi * 0.7 + bo * 0.3], [0.037, 1.7105 + bi * 0.3 + bo * 0.7], [0.053, 1.7150 + bo], [0.0690, 1.7160 + bo * 0.8], [0.054, 1.7098 + bo], [0.037, 1.7042 + bi * 0.3 + bo * 0.7], [0.019, 1.6975 + bi * 0.7 + bo * 0.3]];
+      poly(c, k ? 'rgba(112,44,38,.62)' : 'rgba(74,20,24,.88)', [[0.0105, 1.6880] as P2, ...top.slice(1, 4), [0.050, 1.7075 + bo * 0.6] as P2, [0.030, 1.7010 + bi * 0.4 + bo * 0.5] as P2, [0.0095, 1.6960 + bi] as P2].map(q => e(...q))); // the hollow under the brow, one flat dark
+      const shape = [...top, ...low].map(q => e(...q)); poly(c, '#f3efe6', shape); c.save(); c.beginPath(); shape.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.clip();
+      const [ix, iy] = e(k ? 0.0338 : 0.0318, (k ? 1.6900 : 1.6892) + up * 0.5), R = r ? 4.9 : k ? 6.2 : 5.5, dot = (q: number) => { c.beginPath(); c.arc(ix, iy, q, 0, 7); c.fill(); };
+      c.fillStyle = '#4a0310'; dot(R + 1); c.fillStyle = '#ff1c30'; dot(R); c.fillStyle = '#a80a1e'; c.beginPath(); c.arc(ix, iy, R, Math.PI, 0); c.fill(); c.fillStyle = I; dot(R * 0.42); c.fillStyle = '#fff'; c.beginPath(); c.arc(ix - 2, iy - 2, 1.15, 0, 7); c.fill();
+      poly(c, 'rgba(40,14,30,.42)', [...top.map(([z, y]) => e(z, y - 0.0022)), e(0.0565, 1.712), e(0.012, 1.712)]); c.restore(); // shadow the lid throws on the white
+      poly(c, I, [e(0.0095, 1.6822), ...top.map(([z, y], i) => e(z, y + [0.0010, 0.0026, 0.0032, 0.0034, 0.0030][i])), e(0.0655, k ? 1.6968 : 1.7022), ...top.slice(1).reverse().map(([z, y]) => e(z, y - 0.0004)), e(0.0135, 1.6846)]); // heavy upper lid
+      ln(I, 1.2, [0.0545, 1.6905 + lo], [0.044, 1.6832 + lo], [0.031, 1.6823 + lo]); ln('rgba(122,48,42,.75)', 1.2, [0.018, 1.6785], [0.032, 1.6752 + lo], [0.048, 1.6800]);
+      poly(c, I, brow.map(q => e(...q))); if (s < 0) poly(c, '#d29a84', [e(0.0462, 1.7185 + bo), e(0.0494, 1.7185 + bo), e(0.0468, 1.7055 + bo), e(0.0438, 1.7055 + bo)]);
+      if (!k) { ln('rgba(98,30,30,.8)', 1.6, [0.0030, 1.7060], [0.0062, 1.6990], [0.0040, 1.6925]); ln('rgba(98,30,30,.7)', 1.3, [0.0055, 1.6860], [0.0105, 1.6800], [0.0170, 1.6775]); }
+      // the cheek pushed up by the mouth
+      if (mood === 'grin') { ln('rgba(98,30,30,.85)', 1.8, [0.0190, 1.6540], [0.0400, 1.6480], [0.0445, 1.6240]); ln('rgba(98,30,30,.6)', 1.3, [0.0300, 1.6760], [0.0420, 1.6735], [0.0520, 1.6780]); }
+      if (r) { ln('rgba(98,30,30,.8)', 1.8, [0.0185, 1.6575], [0.0310, 1.6480], [0.0370, 1.6280]); ln('rgba(98,30,30,.7)', 1.3, [0.0065, 1.6700], [0.0130, 1.6655], [0.0150, 1.6620]); }
+      if (k && lead) ln('rgba(98,30,30,.75)', 1.7, [0.0190, 1.6560], [0.0300, 1.6450], [0.0325, 1.6290]);
+    }
+    if (mood === 'calm') { c.strokeStyle = '#2a0e10'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(Z(-0.0235), Y(1.6146)); c.lineTo(Z(0), Y(1.6162)); c.lineTo(Z(0.0225), Y(1.6146)); c.stroke(); }
+  }, 2);
 }
 export function nohFace() {
   return tex(c => {

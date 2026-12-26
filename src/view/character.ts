@@ -6,7 +6,9 @@ import { Poser, bindA, type Pose } from './poser';
 const unpacked = new Map<object, Uint8Array>();
 /** the models ship compressed; call this once before building characters */
 export async function unpack(...ms: { data: string }[]) { await Promise.all(ms.map(async m => { const s = atob(m.data), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); unpacked.set(m, new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())); })); }
-/** e: how far the two expression shapes can move a point, when the model has them */
+/** an expression: lips closed (0) or open (1), then how far to push that head's shapes */
+export type Shape = readonly [open: number, a: number, b: number, c?: number];
+/** e: how far the three expression shapes can move a point, when the model has them */
 export interface Model { n: number; i: number; q: number; e?: number; data: string }
 const geoCache = new Map<string, THREE.BufferGeometry>();
 export function geometry(key: string, m: Model) {
@@ -22,7 +24,7 @@ export function geometry(key: string, m: Model) {
   g.setAttribute('aUv', new THREE.BufferAttribute(new Uint8Array(take(m.n * 2)), 2, true));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(take(m.n * 4)), 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(take(m.n * 4)), 4, true));
-  for (const k of ['aExA', 'aExB']) g.setAttribute(k, new THREE.BufferAttribute(m.e ? new Int8Array(take(m.n * 4)) : new Int8Array(m.n * 4), 4, true));
+  for (const k of ['aExA', 'aExB', 'aExC']) g.setAttribute(k, new THREE.BufferAttribute(m.e ? new Int8Array(take(m.n * 4)) : new Int8Array(m.n * 4), 4, true));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(take(m.i * 4)), 1));
   g.setAttribute('aBind', g.getAttribute('position')); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3);
   geoCache.set(key, g); return g;
@@ -33,12 +35,12 @@ const ramp = (() => { const N = 256, d = new Uint8Array(N), k: [number, number][
 const HN = `float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 /** every lock bends along its length: the middle follows one spring, the tip a slower one, and the skull keeps them out */
-const HAIR_IN = 'uniform vec3 uHairA,uHairB;uniform float uWind;attribute vec4 aExA,aExB;uniform vec2 uExp;', HAIR = `if(aMat.w*255.>190.)transformed+=(aExA.xyz*uExp.x+aExB.xyz*uExp.y)*.04;if(abs(aMat.w*255.-80.)<1.){float ht=aUv.y*(1.-.4*smoothstep(.10,.14,aBind.x)),h2=ht*ht;transformed+=uHairA*ht*(1.-ht*.6)+uHairB*h2;float ph=aBind.z*31.+aBind.y*23.;transformed+=vec3(-.6+.4*sin(uTime*5.3+ph),.35*sin(uTime*7.1+ph*1.7),.5*sin(uTime*4.1+ph*1.3))*uWind*h2;
+const HAIR_IN = 'uniform vec3 uHairA,uHairB;uniform float uWind;attribute vec4 aExA,aExB,aExC;uniform vec3 uExp;', HAIR = `if(aMat.w*255.>190.)transformed+=(aExA.xyz*uExp.x+aExB.xyz*uExp.y+aExC.xyz*uExp.z)*.04;if(abs(aMat.w*255.-80.)<1.){float ht=aUv.y*(1.-.4*smoothstep(.10,.14,aBind.x)),h2=ht*ht;transformed+=uHairA*ht*(1.-ht*.6)+uHairB*h2;float ph=aBind.z*31.+aBind.y*23.;transformed+=vec3(-.6+.4*sin(uTime*5.3+ph),.35*sin(uTime*7.1+ph*1.7),.5*sin(uTime*4.1+ph*1.3))*uWind*h2;
   vec3 hq=(transformed-vec3(.052,1.708,0.))/vec3(.106,.090,.0785);float hl=length(hq);if(hl<1.03)transformed=vec3(.052,1.708,0.)+(transformed-vec3(.052,1.708,0.))*1.03/max(hl,.01);}`;
 export interface Look { rim: THREE.Color; glow: THREE.Color }
 export class Character {
   group = new THREE.Group(); poser = new Poser(); mesh: THREE.SkinnedMesh; ink: THREE.SkinnedMesh; flames: THREE.SkinnedMesh[];
-  u = { uRim: { value: new THREE.Color('#7fd8d0') }, uGlow: { value: 1 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color('#ffffff') }, uFace: { value: null as THREE.Texture | null }, uInk: { value: 0.0040 }, uTime: { value: 0 }, uAura: { value: 0 }, uAuraCol: { value: new THREE.Color('#36e07a') }, uKaima: { value: 0 }, uOpen: { value: 0 }, uShout: { value: 0 }, uExp: { value: new THREE.Vector2() }, uHairA: { value: new THREE.Vector3() }, uHairB: { value: new THREE.Vector3() }, uWind: { value: 0 }, uFaceL: { value: new THREE.Vector3(0.5, 0.62, 0.72).normalize() }, uSide: { value: 1 }, uFlame: { value: 0 }, uFlameA: { value: new THREE.Color('#e01838') }, uFlameB: { value: new THREE.Color('#5a18c8') }, uFaceK: { value: null as THREE.Texture | null } };
+  u = { uRim: { value: new THREE.Color('#7fd8d0') }, uGlow: { value: 1 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color('#ffffff') }, uFace: { value: null as THREE.Texture | null }, uInk: { value: 0.0040 }, uTime: { value: 0 }, uAura: { value: 0 }, uAuraCol: { value: new THREE.Color('#36e07a') }, uKaima: { value: 0 }, uOpen: { value: 0 }, uShout: { value: 0 }, uExp: { value: new THREE.Vector3() }, uHairA: { value: new THREE.Vector3() }, uHairB: { value: new THREE.Vector3() }, uWind: { value: 0 }, uFaceL: { value: new THREE.Vector3(0.5, 0.62, 0.72).normalize() }, uSide: { value: 1 }, uFlame: { value: 0 }, uFlameA: { value: new THREE.Color('#e01838') }, uFlameB: { value: new THREE.Color('#5a18c8') }, uFaceK: { value: null as THREE.Texture | null } };
   headScale = 1.06; private hair = [0, 1].map(() => ({ x: new THREE.Vector3(), v: new THREE.Vector3() })); private hat = new THREE.Vector3(NaN); private bones: THREE.Bone[];
   constructor(key: string, model: Model, face: THREE.Texture, faceK: THREE.Texture | null = null) {
     const geo = geometry(key, model); this.u.uFace.value = face; this.u.uFaceK.value = faceK;
@@ -72,12 +74,16 @@ export class Character {
         .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb=pow(diffuseColor.rgb,vec3(2.2));
         vec2 fuv=vec2(vBind.z/0.2+0.5,(vBind.y-1.57)/0.2);
-        if(vMat.w*255.>190.&&vBN.x>0.05&&vBind.x>0.075&&vBind.y>1.572&&vBind.y<1.768&&abs(vBind.z)<0.09){vec4 f=texture2D(uFace,fuv);diffuseColor.rgb=mix(diffuseColor.rgb,pow(f.rgb,vec3(2.2)),f.a);}
+        if(vMat.w*255.>190.&&vBN.x>0.05&&vBind.x>0.075&&vBind.y>1.572&&vBind.y<1.768&&abs(vBind.z)<0.09){vec4 f=texture2D(uFace,fuv);diffuseColor.rgb=mix(diffuseColor.rgb,pow(f.rgb,vec3(2.2)),f.a*(1.-smoothstep(.3,.6,uKaima)));}
+        if(vMat.w*255.>230.&&vMat.y>.9&&vColor.b>.6){float an=atan(vBind.z,vBind.x-.098)*7.2,gap=abs(fract(an)-.5)*2.,fw=fwidth(an);diffuseColor.rgb*=1.-.42*smoothstep(1.-.10-fw*1.6,1.-.02,gap)*(1.-smoothstep(.25,.6,fw));} // teeth: a thin line between each
         kGlow=vec3(0.);
         if(uKaima>0.){vec3 vc=vColor.rgb;float skin=smoothstep(.17,.22,vc.r-vc.b)*step(.6,vc.r),green=smoothstep(.12,.3,vc.g-vc.r);
           vec3 hot=mix(vec3(.95,.05,.08),vec3(.5,.08,.95),smoothstep(-.4,.6,sin(vBind.y*17.+vBind.z*11.-uTime*3.)));
           if(vBind.y<1.56||vMat.w*255.<190.){float sweep=smoothstep(0.,.25,uKaima*1.5-abs(vBind.y-1.55)*.9);vec2 m=kMarks(vBind)*skin*sweep;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.004,.012),m.x);kGlow+=hot*max(m.y-m.x,0.)*.16;}
-          else if(vMat.w*255.>190.&&vBN.x>-.1&&vBind.x>.0&&vBind.y<1.772){vec4 k=texture2D(uFaceK,fuv);float a=k.a*uKaima;diffuseColor.rgb=mix(diffuseColor.rgb,pow(k.rgb,vec3(2.2)),a);kGlow+=vec3(1.,.05,.08)*smoothstep(.75,1.,k.r-k.g)*a*.5;}
+          else if(vMat.w*255.>190.&&vBN.x>-.6&&vBind.x>.035&&vBind.y<1.772){float az=abs(vBind.z),wrap=az+.75*smoothstep(.056,.068,az)*max(.108-vBind.x,0.); // past the eyes, measure along the cheek, so the marks wrap round it instead of smearing
+            vec4 k=texture2D(uFaceK,vec2(sign(vBind.z)*wrap/.2+.5,fuv.y));float a=k.a*uKaima*smoothstep(.035,.045,vBind.x)*mix(1.,step(1.634,vBind.y),step(.058,az));
+            {float o=step(220.,vMat.w*255.),u=clamp((vBind.x-.046)/.072,0.,1.),yc=1.643-.034*pow(u,.8)-o*(.004+.014*u),hw=.0052*pow(max(sin(3.1416*pow(u,.75)),0.),.8),d=abs(vBind.y-yc)-hw,aa=max(fwidth(vBind.y),.0002);float jm=smoothstep(aa,-aa,d)*step(.001,hw)*smoothstep(.020,.024,az)*uKaima;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006,.001,.003),jm);} // one long blade from the ear to the chin
+            diffuseColor.rgb=mix(diffuseColor.rgb,pow(k.rgb,vec3(2.2)),a);kGlow+=vec3(1.,.05,.08)*smoothstep(.62,.8,k.r-k.g)*a*.55;}
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.012,.05),green*uKaima);kGlow+=hot*green*vMat.x*uKaima*.8;}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {int part=int(vMat.w*255./40.+.5);gH=relief(part,vBind);vec3 dpx=dFdx(-vViewPosition),dpy=dFdy(-vViewPosition);float fade=clamp(1.-length(dpx)*220.,.15,1.);
@@ -97,7 +103,7 @@ export class Character {
         float md=smoothstep(.70-w,.70+w,q);vec3 mid=part==0?al*vec3(.97,.86,.81):part==3?al*vec3(.80,.79,.82):al*vec3(.60,.62,.70);
         vec3 c=mix(mix(sh,mix(mid,al*1.06,md),lit),dp,deep*(part==0&&!head?.45:1.));if(part==0&&!head)c+=al*vec3(.16,.015,-.01)*exp(-pow((q-.52)/.05,2.)); // skin glows red where light turns to shadow
         // skin is painted in large planes: warm light, a red turn at the edge of the shadow, cool light bouncing back into it
-        if(head){float half_=smoothstep(.62,.86,q),turn=exp(-pow((q-.50)/.075,2.));c=mix(al*vec3(.50,.29,.255),al*vec3(.92,.84,.80),lit);c=mix(c,al*vec3(1.08,1.03,.96),half_);c=mix(c,al*vec3(.80,.34,.24),turn*.32);c=mix(c,al*vec3(.27,.12,.115),1.-smoothstep(.02,.26,q));c+=al*vec3(.02,.07,.10)*(1.-lit)*smoothstep(.45,.9,nv);}
+        if(head){w=mix(w,.012,uKaima);lit=smoothstep(.52-w,.52+w,q);float half_=smoothstep(.62,.86,q)*(1.-uKaima),turn=(1.-uKaima*.8)*exp(-pow((q-.50)/.075,2.));c=mix(al*vec3(.50,.29,.255),al*vec3(.92,.84,.80),lit);c=mix(c,al*vec3(1.08,1.03,.96),half_);c=mix(c,al*vec3(.80,.34,.24),turn*.32);c=mix(c,al*vec3(.27,.12,.115),1.-smoothstep(.02,.26,q));c+=al*vec3(.02,.07,.10)*(1.-lit)*smoothstep(.45,.9,nv);}
         float px=length(fwidth(b));
         // pen hatching just inside the shadow edge
         float hz=smoothstep(.52,.60,q)*(1.-smoothstep(.62,.84,q)),hl=abs(fract((b.y*1.1+b.x*.6-abs(b.z)*.75)*58.+n3(b*20.)*.5)-.5)*2.;
@@ -164,6 +170,6 @@ export class Character {
     this.u.uWind.value = 0.006 + wind * 0.012;
   }
   /** change expression: the drawn eyes switch at once, the mouth and cheeks ease over a few frames */
-  express(face: THREE.Texture, [open, a, b]: readonly [number, number, number], ease = 1) { const u = this.u; u.uFace.value = face; if (u.uShout.value !== open) ease = 1; u.uShout.value = open; u.uExp.value.x += (a - u.uExp.value.x) * ease; u.uExp.value.y += (b - u.uExp.value.y) * ease; }
+  express(face: THREE.Texture, [open, a, b, c = 0]: Shape, ease = 1, kaima?: THREE.Texture) { const u = this.u, x = u.uExp.value; u.uFace.value = face; if (kaima) u.uFaceK.value = kaima; if (u.uShout.value !== open) ease = 1; u.uShout.value = open; x.x += (a - x.x) * ease; x.y += (b - x.y) * ease; x.z += (c - x.z) * ease; }
   bone(i: number) { return this.bones[i]; }
 }
