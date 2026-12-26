@@ -47,7 +47,7 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 function snap(pos: THREE.Vector3, look: THREE.Vector3, fov: number, t: number, roll = 0) { if (!calm) shot = { pos, look, fov, t, roll }; openT = t + 0.12; }
 function camera(dt: number) {
   const [p, q] = s.p, ax = p.x / 100, bx = q.x / 100, gap = Math.abs(ax - bx), mid = Math.max(-5.6, Math.min(5.6, (ax + bx) / 2)), hi = Math.max(p.y, q.y) / 100, d = Math.max(4.15, Math.min(9.5, 2.75 + gap * 0.98 + hi * 0.35));
-  const tp = V(mid, 1.2 + d * 0.035 + hi * 0.3, d), tl = V(mid, 1.06 + hi * 0.32, 0); let k = 1 - Math.exp(-dt * 8.5), f = 30, r = 0; tp.z *= thumbs ? 1.1 : 1.05; tl.y -= thumbs ? 0.2 : 0.17; // keep the fighters clear of the buttons
+  const tp = V(mid, 1.2 + d * 0.035 + hi * 0.3, d), tl = V(mid, 1.06 + hi * 0.32, 0); let k = 1 - Math.exp(-dt * 8.5), f = 30, r = 0; tp.z *= (thumbs ? 1.06 : 1.05) * Math.max(1, 1.7 / cam.aspect); tl.y -= thumbs ? 0.2 : 0.17; // keep the fighters clear of the buttons
   if (shot) { shot.t -= dt; tp.copy(shot.pos); tl.copy(shot.look); f = shot.fov; r = shot.roll; k = 1 - Math.exp(-dt * 26); if (shot.t <= 0) shot = null; }
   if (!playing) { tp.set(-2.05 + Math.sin(clock * 0.25) * 0.05, 1.35, 2.35); tl.set(-1.72, 1.28, 0); f = 38; k = 1; }
   cp.lerp(tp, k); cl.lerp(tl, k); cf += (f - cf) * k; cr += (r - cr) * k;
@@ -181,7 +181,7 @@ function draw(dt: number) {
 }
 /** picture quality: how much of the window's own resolution gets drawn */
 const GRID = [1, 0.75, 0.5]; function grid(i: number) { set.sharp = i; size(); }
-function size() { const r = canvas.getBoundingClientRect(), d = Math.min(thumbs ? 1.5 : 2, devicePixelRatio || 1); cam.aspect = r.height ? r.width / r.height : 16 / 9; cam.updateProjectionMatrix(); gl.setSize(Math.max(320, Math.round(Math.min(2560, r.width * d))), Math.max(180, Math.round(Math.min(1440, r.height * d))), false); const k = GRID[set.sharp]; post.size(Math.round(canvas.width * k), Math.round(canvas.height * k)); }
+function size() { const r = { width: canvas.clientWidth, height: canvas.clientHeight }, d = Math.min(thumbs ? 1.5 : 2, devicePixelRatio || 1); cam.aspect = r.height ? r.width / r.height : 16 / 9; cam.updateProjectionMatrix(); gl.setSize(Math.max(320, Math.round(Math.min(2560, r.width * d))), Math.max(180, Math.round(Math.min(1440, r.height * d))), false); const k = GRID[set.sharp]; post.size(Math.round(canvas.width * k), Math.round(canvas.height * k)); }
 
 /** his eyes, photographed once from the real model and printed in three tones */
 function portraits() {
@@ -206,7 +206,18 @@ function build(focus?: string) {
 function show(v: boolean) { if (!playing) return; menu = v; input.clear(); $('#menu').hidden = !v; if (v) { build(); $('#close').focus(); } else (document.activeElement as HTMLElement)?.blur(); }
 $('#menuB').addEventListener('click', () => show(true)); $('#close').addEventListener('click', () => show(false));
 input.onKey = c => { if (c === 'Escape') { show(!menu); return playing; } if (c === 'KeyR' && playing && !menu) { reset(); return true; } return false; };
-$('#go').addEventListener('click', () => { audio.start(); playing = true; $('#title').hidden = true; $('#hud').hidden = false; $('#skills').hidden = false; $('#stick').hidden = !thumbs; if (thumbs) { stage.reflect = false; void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => {}); } $('#go').blur(); reset(); cp.copy(cam.position); audio.play('ui'); });
+/** the whole screen, where the browser lets a page have it. iPhones mostly don't, so there the way in is the Home Screen */
+type Fs = { webkitRequestFullscreen?: () => void; webkitExitFullscreen?: () => void; webkitFullscreenElement?: Element; webkitFullscreenEnabled?: boolean };
+const root = document.documentElement as HTMLElement & Fs, doc = document as Document & Fs, canFill = !!(document.fullscreenEnabled || doc.webkitFullscreenEnabled) && !!(root.requestFullscreen || root.webkitRequestFullscreen);
+const filled = () => !!(document.fullscreenElement || doc.webkitFullscreenElement), installed = matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+const fill = () => { const lock = () => { void (screen.orientation as unknown as { lock?: (o: string) => Promise<void> } | undefined)?.lock?.('landscape').catch(() => {}); }; if (root.requestFullscreen) root.requestFullscreen({ navigationUI: 'hide' }).then(lock).catch(() => {}); else { root.webkitRequestFullscreen?.(); lock(); } };
+const fulls = document.querySelectorAll<HTMLElement>('.full'); for (const b of fulls) { b.hidden = !canFill || installed; b.addEventListener('click', () => { if (!filled()) fill(); else if (document.exitFullscreen) void document.exitFullscreen(); else doc.webkitExitFullscreen?.(); b.blur(); }); }
+for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { for (const b of fulls) b.textContent = filled() ? 'Leave full screen' : 'Full screen'; });
+/** an upright phone gets the game on its side instead of a small strip or a "please rotate" page */
+function turn() { const t = thumbs && innerHeight > innerWidth; input.turned = t; root.classList.toggle('turned', t); }
+addEventListener('resize', turn); turn();
+if (thumbs) $('#hint').textContent = canFill || installed || window.top !== window ? 'Hold your phone sideways. Turn your sound on.' : 'Hold your phone sideways. For the full screen, open the browser’s Share menu and choose Add to Home Screen.';
+$('#go').addEventListener('click', () => { audio.start(); playing = true; $('#title').hidden = true; $('#hud').hidden = false; $('#skills').hidden = false; $('#stick').hidden = !thumbs; if (thumbs) { stage.reflect = false; if (canFill && !filled()) fill(); } $('#go').blur(); reset(); cp.copy(cam.position); audio.play('ui'); });
 document.addEventListener('visibilitychange', () => { if (audio.ctx) void (document.hidden ? audio.ctx.suspend() : audio.ctx.resume()); input.clear(); });
 new ResizeObserver(size).observe($('#game'));
 

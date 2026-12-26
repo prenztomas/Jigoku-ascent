@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Jigoku Ascent test demo</title>
 <meta name="description" content="Jigoku Ascent: a martial arts fighting game set in the Japanese Hells. Playable test demo.">
-<link rel="icon" href="data:,">
+<link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="manifest" href="./manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Jigoku Ascent"><meta name="theme-color" content="#04090a">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="stylesheet" href="./src/style.css"></head><body>
 <div id="game"><canvas id="c" aria-label="Kaouma on the Fog Station platform"></canvas><canvas id="imp" hidden></canvas><div id="cut" aria-hidden="true"></div>
@@ -17,7 +18,6 @@
 </div>
 <div id="stick" hidden aria-label="Move: slide left or right, up to jump, down to sidestep"><i></i></div>
 <div id="skills" hidden></div>
-<section id="title"><div><p class="tag">Test demo</p><h1>地獄<span>Jigoku Ascent</span></h1><p class="sub">Kaouma, the Kaimaren’s Fist, at the Fog Station</p><button id="go" disabled>Loading…</button><p class="small">Play with a keyboard, a gamepad or your thumbs. Turn your sound on.</p></div></section>
-<section id="menu" hidden><div class="card"><header><h2>Training menu</h2><button id="close">Back to the fight <kbd>Esc</kbd></button></header><div class="cols"><div id="kit"></div><div id="opts"></div></div></div></section>
-<div id="turn"><p>Turn your phone sideways to fight</p></div>
+<section id="title"><div><p class="tag">Test demo</p><h1>地獄<span>Jigoku Ascent</span></h1><p class="sub">Kaouma, the Kaimaren’s Fist, at the Fog Station</p><button id="go" disabled>Loading…</button> <button class="full" hidden>Full screen</button><p class="small" id="hint">Play with a keyboard, a gamepad or your thumbs. Turn your sound on.</p></div></section>
+<section id="menu" hidden><div class="card"><header><h2>Training menu</h2><span><button class="full" hidden>Full screen</button> <button id="close">Back to the fight <kbd>Esc</kbd></button></span></header><div class="cols"><div id="kit"></div><div id="opts"></div></div></div></section>
 </div><script type="module" src="./src/main.ts"></script></body></html>
