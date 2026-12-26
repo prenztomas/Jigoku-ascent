@@ -1,0 +1,27 @@
+{
+  "name": "jigoku-ascent",
+  "version": "1.0.0",
+  "description": "Jigoku Ascent, a browser fighting game",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "models": "tsx tools/build-models.ts",
+    "test": "tsx tools/test-sim.ts"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/dela-gothic-one": "^6.0.0",
+    "@fontsource/dotgothic16": "^6.0.0",
+    "@fontsource/zen-kaku-gothic-new": "^6.0.0",
+    "pixelfx": "github:patch-gg/pixelfx",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "private": true
+}

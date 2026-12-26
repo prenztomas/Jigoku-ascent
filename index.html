@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Jigoku Ascent test demo</title>
+<meta name="description" content="Jigoku Ascent: a martial arts fighting game set in the Japanese Hells. Playable test demo.">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="./src/style.css"></head><body>
+<div id="game"><canvas id="c" aria-label="Kaouma on the Fog Station platform"></canvas><canvas id="imp" hidden></canvas><div id="cut" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <div class="bar me"><div class="nm">Kaouma <i id="jp">魁王魔</i></div><div class="hp"><b class="lag"></b><b class="fill"></b></div><div class="gd"><b></b></div></div>
+  <div class="mid">Fog Station</div>
+  <div class="bar foe"><div class="nm">Straw warden</div><div class="hp"><b class="lag"></b><b class="fill"></b></div><div class="gd"><b></b></div></div>
+  <div id="combo"><strong></strong><span></span></div>
+  <div id="say" role="status"></div>
+  <div id="meters"><div class="mt rk"><span>Reiki</span><div><b></b></div></div><div class="mt sn"><span>Sin</span><div><b></b><i></i></div></div></div>
+  <div id="data"><p id="dmove">Move to fill Reiki</p><p id="dinfo"></p></div>
+  <div id="keys"></div><button id="menuB">Training menu <kbd>Esc</kbd></button>
+</div>
+<div id="touch" hidden><div class="pad"><button data-k="L">◀</button><button data-k="U">▲</button><button data-k="D">▼</button><button data-k="R">▶</button></div><div class="act"><button data-k="a">Light</button><button data-k="b">Heavy</button><button data-k="c">Launch</button><button data-k="s">Sin</button></div></div>
+<section id="title"><div><p class="tag">Test demo</p><h1>地獄<span>Jigoku Ascent</span></h1><p class="sub">Kaouma, the Kaimaren’s Fist, at the Fog Station</p><button id="go" disabled>Loading…</button><p class="small">Best on a computer with a keyboard. Turn your sound on.</p></div></section>
+<section id="menu" hidden><div class="card"><header><h2>Training menu</h2><button id="close">Back to the fight <kbd>Esc</kbd></button></header><div class="cols"><div id="kit"></div><div id="opts"></div></div></div></section>
+</div><script type="module" src="./src/main.ts"></script></body></html>
