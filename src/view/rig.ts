@@ -5,8 +5,8 @@ export interface BoneDef { name: string; a: V3; b: V3; pole: V3 }
 
 const S = Math.SQRT1_2;
 export const DIM = {
-  hipY: 0.95, thigh: 0.43, shin: 0.42, ankle: 0.09, hipW: 0.095,
-  upper: 0.29, fore: 0.27, hand: 0.12, shoulderY: 1.42, shoulderW: 0.19,
+  hipY: 0.97, thigh: 0.445, shin: 0.43, ankle: 0.085, hipW: 0.105,
+  upper: 0.27, fore: 0.272, hand: 0.12, shoulderY: 1.435, shoulderW: 0.215,
 };
 const arm = (s: number) => {
   const sh: V3 = [0, DIM.shoulderY, s * DIM.shoulderW];
@@ -15,16 +15,16 @@ const arm = (s: number) => {
 };
 const leg = (s: number) => {
   const z = s * DIM.hipW;
-  return { hip: [0, 0.94, z] as V3, kn: [0, 0.51, z] as V3, an: [0, 0.09, z] as V3, toe: [0.17, 0.03, z] as V3 };
+  return { hip: [0, DIM.hipY - 0.01, z] as V3, kn: [0, DIM.hipY - 0.01 - DIM.thigh, z] as V3, an: [0, DIM.ankle, z] as V3, toe: [0.17, 0.03, z] as V3 };
 };
 const aL = arm(-1), aR = arm(1), lL = leg(-1), lR = leg(1);
 const X: V3 = [1, 0, 0], Y: V3 = [0, 1, 0];
 export const BONES: BoneDef[] = [
-  { name: 'hips', a: [0, 0.93, 0], b: [0, 1.06, 0], pole: X },
-  { name: 'spine', a: [0, 1.06, 0], b: [0, 1.2, 0], pole: X },
-  { name: 'chest', a: [0, 1.2, 0], b: [0, 1.45, 0], pole: X },
-  { name: 'neck', a: [0, 1.45, 0], b: [0, 1.55, 0], pole: X },
-  { name: 'head', a: [0, 1.55, 0], b: [0, 1.8, 0], pole: X },
+  { name: 'hips', a: [0, 0.95, 0], b: [0, 1.08, 0], pole: X },
+  { name: 'spine', a: [0, 1.08, 0], b: [0, 1.2, 0], pole: X },
+  { name: 'chest', a: [0, 1.2, 0], b: [0, 1.5, 0], pole: X },
+  { name: 'neck', a: [0.005, 1.52, 0], b: [0.04, 1.635, 0], pole: X },
+  { name: 'head', a: [0.04, 1.635, 0], b: [0.04, 1.8, 0], pole: X },
   { name: 'upL', a: aL.sh, b: aL.el, pole: X }, { name: 'foL', a: aL.el, b: aL.wr, pole: X }, { name: 'haL', a: aL.wr, b: aL.tip, pole: X },
   { name: 'upR', a: aR.sh, b: aR.el, pole: X }, { name: 'foR', a: aR.el, b: aR.wr, pole: X }, { name: 'haR', a: aR.wr, b: aR.tip, pole: X },
   { name: 'thL', a: lL.hip, b: lL.kn, pole: X }, { name: 'shL', a: lL.kn, b: lL.an, pole: X }, { name: 'ftL', a: lL.an, b: lL.toe, pole: Y },

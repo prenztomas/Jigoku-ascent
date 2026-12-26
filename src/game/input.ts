@@ -7,7 +7,17 @@ export class Input {
   constructor() {
     addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (!e.repeat && this.onKey(e.code)) { e.preventDefault(); return; } const b = KEYS[e.code]; if (b === undefined || (e.target as HTMLElement)?.closest?.('#menu,#title')) return; e.preventDefault(); if (!e.repeat) { this.held.add(e.code); this.tapped |= b; } });
     addEventListener('keyup', e => this.held.delete(e.code)); addEventListener('blur', () => this.clear());
-    for (const b of document.querySelectorAll<HTMLElement>('#touch button')) { const bit = IN[b.dataset.k as keyof typeof IN]; const on = (e: Event) => { e.preventDefault(); this.touch |= bit; this.tapped |= bit; }, off = () => { this.touch &= ~bit; }; b.addEventListener('pointerdown', on); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, off); }
+  }
+  /** thumb controls: a stick that appears wherever the left thumb lands, and the skill buttons */
+  bind(stick: HTMLElement, skills: HTMLElement) {
+    for (const b of skills.querySelectorAll<HTMLElement>('button')) { const bit = Number(b.dataset.bit), off = () => { this.touch &= ~bit; b.classList.remove('down'); }; b.addEventListener('pointerdown', e => { e.preventDefault(); this.touch |= bit; this.tapped |= bit; b.classList.add('down'); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, off); }
+    let id = -1, x0 = 0, y0 = 0; const knob = stick.firstElementChild as HTMLElement, DIR = IN.L | IN.R | IN.U | IN.D, end = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; this.touch &= ~DIR; stick.classList.remove('on'); };
+    stick.addEventListener('pointerdown', e => { e.preventDefault(); if (id >= 0) return; id = e.pointerId; stick.setPointerCapture(id); x0 = e.clientX; y0 = e.clientY; const r = stick.getBoundingClientRect(); stick.style.setProperty('--x', `${x0 - r.left}px`); stick.style.setProperty('--y', `${y0 - r.top}px`); knob.style.transform = ''; stick.classList.add('on'); });
+    stick.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return; let dx = e.clientX - x0, dy = e.clientY - y0; const l = Math.hypot(dx, dy), R = 46; if (l > R) { x0 += dx * (1 - R / l) * 0.5; dx *= R / l; dy *= R / l; } knob.style.transform = `translate(${dx}px,${dy}px)`;
+      let v = 0; if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 0.55) v |= dx > 0 ? IN.R : IN.L; if (Math.abs(dy) > 26 && Math.abs(dy) > Math.abs(dx) * 0.8) v |= dy < 0 ? IN.U : IN.D; this.tapped |= v & ~this.touch; this.touch = this.touch & ~DIR | v;
+    });
+    stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
   }
   clear() { this.held.clear(); this.tapped = 0; this.touch = 0; }
   /** what is pressed this frame, including taps shorter than a frame */

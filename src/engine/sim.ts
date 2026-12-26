@@ -5,12 +5,16 @@ export type State = 'idle' | 'walk' | 'dash' | 'bdash' | 'jump' | 'move' | 'hit'
 export interface Fighter {
   x: number; y: number; vx: number; vy: number; face: 1 | -1; st: State; t: number; stun: number; mv: string; done: number; hp: number; grey: number; sin: number; reiki: number; guard: number;
   prev: number; buf: number; bufT: number; tapL: number; tapR: number; kit: [number, number, number, number]; juggle: number; combo: number; comboDmg: number; power: number; walk: number; rest: number; splatted: number; inv: number;
+  /** Main Skill: frames until it is ready, the next Pursuit recast (0 = none), its short wait, and how long it stays available */
+  cd: number; rc: number; rcCd: number; rcT: number;
 }
 export interface Shot { x: number; y: number; dir: 1 | -1; t: number; own: number; dmg: number; hit: number }
 export type Ev = { f: number; type: 'hit' | 'block' | 'parry' | 'clash' | 'whiff' | 'start' | 'splat' | 'break' | 'crush' | 'launch' | 'land' | 'dash' | 'jump' | 'step' | 'cine' | 'shot' | 'shock' | 'reiki' | 'full' | 'ko' | 'reset' | 'fall'; who: number; x: number; y: number; move?: string; kind?: Hit['kind']; dmg?: number; power?: number; adv?: number };
 export interface Sim { f: number; stop: number; cine: number; p: [Fighter, Fighter]; shots: Shot[]; ev: Ev[]; wallL: number; wallR: number }
+/** Main Skill timing, in frames. The 6.5 second recast window is from the character sheet */
+export const PURSUIT_CD = 240, BREAKER_CD = 180, RECAST_WAIT = 14, RECAST_WINDOW = 390;
 export const EDGE = 700, HP = 1000, REIKI_MAX = 1000;
-const mk = (x: number, face: 1 | -1): Fighter => ({ x, y: 0, vx: 0, vy: 0, face, st: 'idle', t: 0, stun: 0, mv: '', done: 0, hp: HP, grey: 0, sin: 50, reiki: 0, guard: 100, prev: 0, buf: 0, bufT: 0, tapL: 99, tapR: 99, kit: [0, 0, 0, 0], juggle: 0, combo: 0, comboDmg: 0, power: 1, walk: 0, rest: 0, splatted: 0, inv: 0 });
+const mk = (x: number, face: 1 | -1): Fighter => ({ x, y: 0, vx: 0, vy: 0, face, st: 'idle', t: 0, stun: 0, mv: '', done: 0, hp: HP, grey: 0, sin: 50, reiki: 0, guard: 100, prev: 0, buf: 0, bufT: 0, tapL: 99, tapR: 99, kit: [0, 0, 0, 0], juggle: 0, combo: 0, comboDmg: 0, power: 1, walk: 0, rest: 0, splatted: 0, inv: 0, cd: 0, rc: 0, rcCd: 0, rcT: 0 });
 export const create = (): Sim => ({ f: 0, stop: 0, cine: 0, p: [mk(-130, 1), mk(130, -1)], shots: [], ev: [], wallL: 1, wallR: 1 });
 const free = (p: Fighter) => p.st === 'idle' || p.st === 'walk';
 const grounded = (p: Fighter) => p.y <= 0;
@@ -26,11 +30,21 @@ function start(s: Sim, i: number, id: string) {
   if (m.slot === 'S') { s.cine = id === 'S1' ? 50 : 0; if (id === 'S1') s.ev.push({ f: s.f, type: 'cine', who: i, x: p.x, y: 0, move: id }); }
   return true;
 }
+/** Main Skill: the first press opens Relentless Pursuit, then up to three recasts, back to back or spaced out */
+function main(s: Sim, i: number): boolean {
+  const p = s.p[i];
+  if (p.rc > 0) {
+    if (p.rcCd > 0) return false; const k = p.rc; start(s, i, 'H' + (k + 1));
+    if (k === 3) { p.rc = p.rcT = 0; p.cd = PURSUIT_CD; } else { p.rc = k + 1; p.rcCd = RECAST_WAIT; } return true;
+  }
+  if (p.cd > 0) return false; const id = KIT.H[p.kit[1]]; start(s, i, id);
+  if (id === 'H1') { p.rc = 1; p.rcCd = RECAST_WAIT; p.rcT = RECAST_WINDOW; } else p.cd = BREAKER_CD; return true;
+}
 function pick(s: Sim, i: number): boolean {
   const p = s.p[i], b = p.bufT > 0 ? p.buf : 0; if (!b) return false;
   let ok = false;
   if ((b & (IN.a | IN.b)) === (IN.a | IN.b)) { set(p, 'parry', 30); p.vx = 0; ok = true; }
-  else if (b & IN.s) ok = start(s, i, KIT.S[p.kit[3]]); else if (b & IN.c) ok = start(s, i, KIT.U[p.kit[2]]); else if (b & IN.b) ok = start(s, i, KIT.H[p.kit[1]]); else if (b & IN.a) ok = start(s, i, KIT.L[p.kit[0]]);
+  else if (b & IN.s) ok = start(s, i, KIT.S[p.kit[3]]); else if (b & IN.c) ok = start(s, i, KIT.U[p.kit[2]]); else if (b & IN.b) ok = main(s, i); else if (b & IN.a) ok = start(s, i, KIT.L[p.kit[0]]);
   if (ok) p.bufT = 0; return ok;
 }
 const wallX = (s: Sim, dir: number) => dir > 0 ? EDGE : -EDGE;
@@ -90,6 +104,7 @@ export function step(s: Sim, inp: [number, number]) {
   const queue: (() => void)[] = [];
   for (let i = 0; i < 2; i++) {
     const p = s.p[i], o = s.p[1 - i]; p.t++; if (p.inv > 0) p.inv--; p.rest++;
+    if (p.cd > 0) p.cd--; if (p.rcCd > 0) p.rcCd--; if (p.rcT > 0 && --p.rcT === 0) { p.rc = 0; p.cd = PURSUIT_CD; }
     const x0 = p.x;
     switch (p.st) {
       case 'dash': p.vx = p.face * (p.t < 12 ? 11 : 6); if (p.t >= p.stun) { set(p, 'idle'); p.vx = 0; } break;
@@ -113,7 +128,7 @@ export function step(s: Sim, inp: [number, number]) {
         if (p.mv === 'Sa' && p.t === m.startup) { p.reiki = REIKI_MAX; s.ev.push({ f: s.f, type: 'full', who: i, x: p.x, y: 110 }); }
         // strings and cancels
         const btn = p.bufT > 0 ? p.buf : 0;
-        if (btn && m.next && p.t >= m.window![0] && p.t <= m.window![1] && (btn & (m.slot === 'L' ? IN.a : m.slot === 'H' ? IN.b : IN.s)) && !((btn & IN.a) && (btn & IN.b))) { const pw = p.power; start(s, i, m.next); if (m.slot === 'S') p.power = pw; p.bufT = 0; }
+        if (btn && m.next && p.t >= m.window![0] && p.t <= m.window![1] && (btn & (m.slot === 'L' ? IN.a : m.slot === 'H' ? IN.b : IN.s)) && !((btn & IN.a) && (btn & IN.b))) { const pw = p.power; if (m.slot === 'H') { if (main(s, i)) p.bufT = 0; } else { start(s, i, m.next); if (m.slot === 'S') p.power = pw; p.bufT = 0; } }
         else if (btn && m.slot === 'L' && p.done > 0 && p.t <= m.startup + 12 && (btn & (IN.b | IN.c | IN.s)) && !(btn & IN.a)) pick(s, i);
         else if (btn & IN.s && m.slot === 'H' && p.done > 0 && p.t <= m.startup + 14) pick(s, i);
         if (p.st === 'move' && m.slot !== 'air' && p.t >= m.total) { set(p, 'idle'); p.vx = 0; }

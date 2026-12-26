@@ -3,3 +3,6 @@ dist/
 .DS_Store
 .env*
 *.log
+tools/char/data/
+makehuman-cc0-data.tar.gz
+demo-build/

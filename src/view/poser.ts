@@ -39,8 +39,9 @@ export class Poser {
     const pivot = new Vector3(P.hx, P.hy, P.hz), W = (p: Vector3) => p.sub(pivot).applyQuaternion(body).add(pivot).setY(p.y + P.lift);
     const hq = e(P.yaw, P.lean, P.roll), cq = hq.clone().multiply(e(P.cy, P.cp, P.cr)), sq = hq.clone().slerp(cq, 0.5);
     const hipC = new Vector3(P.hx, P.hy, P.hz), from = (o: Vector3, q: Quaternion, x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(q).add(o);
-    const spA = from(hipC, hq, 0, 0.13, 0), chA = from(spA, sq, 0, 0.14, 0), nkA = from(chA, cq, 0, 0.25, 0);
-    const hdQ = cq.clone().slerp(e(P.yaw * 0.25 + P.ny, P.np, 0), 0.85), nkQ = cq.clone().slerp(hdQ, 0.5), hdA = from(nkA, nkQ, 0, 0.088, 0);
+    const link = (o: Vector3, q: Quaternion, a: string, b: string) => bindA[BI[b]].clone().sub(bindA[BI[a]]).applyQuaternion(q).add(o);
+    const spA = from(hipC, hq, 0, bindA[BI.spine].y - DIM.hipY, 0), chA = link(spA, sq, 'spine', 'chest'), nkA = link(chA, cq, 'chest', 'neck');
+    const hdQ = cq.clone().slerp(e(P.yaw * 0.25 + P.ny, P.np, 0), 0.85), nkQ = cq.clone().slerp(hdQ, 0.5), hdA = link(nkA, nkQ, 'neck', 'head');
     const w = (q: Quaternion) => body.clone().multiply(q);
     this.rigid('hips', W(hipC.clone().add(new Vector3(0, -0.02, 0).applyQuaternion(hq))), w(hq)); this.rigid('spine', W(spA), w(sq)); this.rigid('chest', W(chA), w(cq)); this.rigid('neck', W(nkA), w(nkQ)); this.rigid('head', W(hdA), w(hdQ));
     const limb = (S: Vector3, T: Vector3, a: number, b: number, pole: Vector3) => {
@@ -51,7 +52,7 @@ export class Poser {
     };
     for (const [s, S, hx, hy, hz, fl, fx, fy, fz, fp] of [[-1, 'L', P.lx, P.ly, P.lz, P.le, P.fx, P.fy, P.fz, P.fp], [1, 'R', P.rx, P.ry, P.rz, P.re, P.gx, P.gy, P.gz, P.gp]] as [number, string, number, number, number, number, number, number, number, number][]) {
       // shoulders reach toward the hand a little
-      const sh = from(chA, cq, 0, DIM.shoulderY - 1.2, s * DIM.shoulderW), T = new Vector3(hx, hy, hz), pull = T.clone().sub(sh); sh.addScaledVector(pull.normalize(), 0.03);
+      const sh = from(chA, cq, 0, DIM.shoulderY - bindA[BI.chest].y, s * DIM.shoulderW), T = new Vector3(hx, hy, hz), pull = T.clone().sub(sh); sh.addScaledVector(pull.normalize(), 0.03);
       const A = limb(sh, T, DIM.upper, DIM.fore, new Vector3(-0.35, -0.8 + fl, s * (0.35 + fl)));
       const flex = A.p.clone().negate(), wq = (x: Vector3) => x.clone().applyQuaternion(body);
       const ud = A.E.clone().sub(sh).normalize(), fd = A.T.clone().sub(A.E).normalize();
@@ -68,7 +69,7 @@ export class Poser {
     const sub = Math.max(1, Math.min(4, Math.round(dt * 120))), qOf = (n: string) => this.quat[BI[n]], g = -0.0022;
     CHAINS.forEach((c, ci) => {
       const rb = BI[c.root], L0 = c.links[0]; let q = qOf(c.root).clone();
-      if (L0 === 'kL1') q.slerp(qOf('thL'), 0.72); if (L0 === 'kR1') q.slerp(qOf('thR'), 0.72); if (L0 === 's1') q.slerp(qOf('thR'), 0.6);
+      if (L0 === 'kL1') q.slerp(qOf('thL'), 0.72); if (L0 === 'kR1') q.slerp(qOf('thR'), 0.72); if (L0 === 's1') q.slerp(qOf('thR'), 0.85);
       if (L0 === 'kB1') { const r = qOf('thL').clone().slerp(qOf('thR'), 0.5); q.slerp(r, 0.35); }
       const root = bindA[BI[L0]].clone().sub(bindA[rb]).multiplyScalar(c.root === 'head' ? 1.12 : 1).applyQuaternion(qOf(c.root)).add(this.pos[rb]);
       for (let k = 0; k < sub; k++) {

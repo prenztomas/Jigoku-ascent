@@ -1,10 +1,11 @@
+import { cutout, type Papers } from './cutout';
 // Cut-ins: a diagonal slab with his eyes, and slammed lettering.
 const box = () => document.getElementById('cut')!; let id = 0;
-export function cutIn(eyes: string, a: string, b: string, pal: [string, string, string], ms: number) {
-  const el = box(), me = ++id; el.replaceChildren(); el.style.setProperty('--g', pal[0]); el.style.setProperty('--pa', pal[1]);
+export function cutIn(eyes: string, a: string, b: string, pal: [string, string, string], ms: number, papers: Papers) {
+  const el = box(), me = ++id; el.parentElement!.classList.add('cutting'); el.replaceChildren(); el.style.setProperty('--g', pal[0]); el.style.setProperty('--pa', pal[1]);
   const slab = document.createElement('div'); slab.className = 'slab'; slab.style.animationDuration = `${ms}ms`; const e = document.createElement('div'); e.className = 'eyes'; e.style.backgroundImage = `url(${eyes})`; slab.append(e); el.append(slab);
-  for (const [t, c] of [[a, 'a'], [b, 'b']]) if (t) { const l = document.createElement('div'); l.className = `line ${c}`; l.textContent = t; l.style.fontSize = `${Math.min(c === 'a' ? 6 : 4.2, 92 / t.length)}cqw`; l.style.animationDuration = `${ms}ms`; el.append(l); }
-  setTimeout(() => { if (me === id) el.replaceChildren(); }, ms + 40);
+  for (const [t, c] of [[a, 'a'], [b, 'b']]) if (t) { const l = document.createElement('div'); l.className = `line ${c}`; cutout(l, t, papers, 2); l.style.fontSize = `${Math.min(c === 'a' ? 5 : 3.8, 74 / t.length)}cqw`; l.style.animationDuration = `${ms}ms`; el.append(l); }
+  setTimeout(() => { if (me === id) { el.replaceChildren(); el.parentElement!.classList.remove('cutting'); } }, ms + 40);
 }
 /** turn a rendered close-up into a hard three-tone print */
 export function print(src: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, dark: string, mid: string, light: string) {
