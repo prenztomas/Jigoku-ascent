@@ -35,6 +35,10 @@ export const BONES: BoneDef[] = [
   { name: 'kR1', a: [0, 0.98, 0.16], b: [0, 0.68, 0.2], pole: X }, { name: 'kR2', a: [0, 0.68, 0.2], b: [0, 0.36, 0.24], pole: X },
   { name: 'h1', a: [-0.1, 1.77, 0], b: [-0.2, 1.62, 0], pole: X }, { name: 'h2', a: [-0.2, 1.62, 0], b: [-0.24, 1.42, 0], pole: X }, { name: 'h3', a: [-0.24, 1.42, 0], b: [-0.25, 1.18, 0], pole: X },
   { name: 's1', a: [0.1, 1.0, 0.11], b: [0.13, 0.78, 0.13], pole: X }, { name: 's2', a: [0.13, 0.78, 0.13], b: [0.15, 0.54, 0.14], pole: X },
+  // small joints the models were not built with (`joints` in clear.ts gives them their skin): the toes, the collarbones, the fingers of an open hand
+  ...(['L', 'R'] as const).flatMap((n, i): BoneDef[] => { const s = i ? 1 : -1, A = i ? aR : aL, f = (d: number): V3 => [0, A.wr[1] - S * d, A.wr[2] + s * S * d]; return [{ name: 'to' + n, a: [0.105, 0.03, s * DIM.hipW], b: [0.2, 0.02, s * DIM.hipW], pole: Y }, { name: 'cl' + n, a: [0, 1.43, s * 0.04], b: A.sh, pole: X }, { name: 'fi' + n, a: f(0.085), b: f(0.17), pole: X }]; }),
+  // a wide sleeve, hung on the elbow
+  { name: 'slL', a: aL.el, b: aL.wr, pole: X }, { name: 'slR', a: aR.el, b: aR.wr, pole: X },
 ];
 export const BI: Record<string, number> = Object.fromEntries(BONES.map((b, i) => [b.name, i]));
 /** cloth chains: root bone they hang from, then the links */

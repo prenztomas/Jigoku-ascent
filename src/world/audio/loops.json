@@ -1,0 +1,57 @@
+{
+ "limbo": {
+  "loop": true,
+  "loopStart": 0.1,
+  "loopEnd": 96.1
+ },
+ "c2-town": {
+  "loop": true,
+  "loopStart": 0.1,
+  "loopEnd": 37.023084
+ },
+ "c2-quiet": {
+  "loop": true,
+  "loopStart": 0.1,
+  "loopEnd": 58.281814
+ },
+ "c2-quarter": {
+  "loop": true,
+  "loopStart": 0.1,
+  "loopEnd": 31.404354
+ },
+ "c2-bridge": {
+  "loop": true,
+  "loopStart": 0.1,
+  "loopEnd": 64.1
+ },
+ "c2-fight": {
+  "loop": true,
+  "loopStart": 0.1,
+  "loopEnd": 39.018912
+ },
+ "c4-chase": {
+  "loop": true,
+  "loopStart": 0.1,
+  "loopEnd": 77.937846
+ },
+ "c4-city": {
+  "loop": true,
+  "loopStart": 0.1,
+  "loopEnd": 80.1
+ },
+ "c4-sneak": {
+  "loop": true,
+  "loopStart": 0.1,
+  "loopEnd": 51.528571
+ },
+ "c4-auction": {
+  "loop": true,
+  "loopStart": 0.1,
+  "loopEnd": 54.645465
+ },
+ "c4-cat": {
+  "loop": true,
+  "loopStart": 0.1,
+  "loopEnd": 63.257891
+ }
+}

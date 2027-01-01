@@ -1,0 +1,89 @@
+// Fighting with room on every side. The duel itself still knows only one line, from the fighter to the foe. When the player
+// runs round the foe, the ground turns under that line instead, so every blow, shot and effect goes on working as it is.
+// Positions on the ground are in metres and belong to the arena. It draws nothing.
+import { pace as formed } from './forms'; import { MOVES } from './moves';
+import { hurt, IN, lay, leaves, type Sim } from './sim';
+import { covers, shapeOf } from './shape';
+export interface Ground { /** half the arena along x and along z, in metres */ hx: number; hz: number; /** how far the foe's middle keeps from the rim */ foe?: number; /** C3: things that stand about: x, z and how wide */ posts?: [number, number, number][]; /** C4: the ground is round: metres to the rim */ round?: number }
+export interface Lean { x: number; y: number }
+const DT = 1 / 60, FAR = 1e6, turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), clip = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+/** metres a second: running, and stepping sideways with the guard up */ export const FREE = { run: 4.3, strafe: 2.3, dodge: 7.6, /** running on after a dash: this much faster */ sprint: 1.55, /** metres kept free between a big one and the edge, so there is always a way past him */ lane: 0.55 };
+export class Free {
+  /** C3: the one everything turns around, when it isn't whoever he is aiming at (a big one with small ones about him) */ pin = -1; /** the foe walks this way over the ground, metres a second */ pull: { x: number; z: number } | null = null; /** how fast he is really going */ stroll = 0; /** friends on the same line */ also: { x: number }[] = []; /** he turns this way for a moment, frames left */ glance = 0; private gx = 0; private gz = 0;
+  private get o() { const s = this.s, q = s.p[this.pin]; return this.pin > 0 && q && !q.out ? q : s.p[s.aim]; } /** where he is drawn, in centimetres */ get him() { return this.o.x; }
+  /** look at a spot of the arena while he hits it */ peer(x: number, z: number) { this.gx = x; this.gz = z; this.glance = 22; } get peering() { return this.way(this.gx - this.me.x, this.gz - this.me.z); }
+  /** which way a body turns that looks along this line of the arena */ way(x: number, z: number) { const c = Math.cos(this.a), n = Math.sin(this.a); return Math.atan2(-(z * c - x * n), x * c + z * n); }
+  on = false; /** the arena's turn and shift: put these on its group */ a = 0; ox = 0; oz = 0; /** where the fighter and the foe stand in the arena */ me = { x: 0, z: 0 }; foe = { x: 0, z: 0 };
+  /** the body: which way it faces, how fast it goes, and the leg swing */ yaw = 0; speed = 0; phase = 0; push = 0; bend = 0; running = false; /** he dashed and kept going, or holds the button down: faster until he stops or strikes */ sprinting = false; /** metres in two steps */ stride: (run: number, on: number) => number = () => 1.4;
+  private s!: Sim; private g: Ground = { hx: 10, hz: 5 }; private wish = { x: 0, z: 0 }; private roll = 0; private rollX = 0; private rollZ = 0; private kept = { edge: 0, open: false }; private hopped = false; private rolled = false; /** frames a dodge pressed too early is still remembered */ private late = 0; /** which way round a big one this dash goes */ private slip = 0; private vx = 0; private vz = 0; private from = 0;
+  // ---- the player's own direction. The line always runs to the foe, but he may turn his back on it: then his blows, and the steps in them, go where he looks
+  /** what can be hit besides the foes: where, and from how far */ things: { x: number; z: number; r: number }[] = []; private aim: number | null = null; /** where the blow he just asked for is to go, until it begins */ private next: { aim: number | null; t: number } | null = null; /** how far his body is turned from the line, eased */ swing = 0; private aimT = 0; private was = 0; private held = 0;
+  /** he swings at something that isn't the foe */ get aside() { return this.aim !== null && this.s.p[0].st === 'move'; } /** which way his body is turned then */ get facing() { return this.way(Math.cos(this.aim ?? 0), Math.sin(this.aim ?? 0)); }
+  /** a blow begins: at whom? go: the way he runs or looks, over the ground of the arena. sure: he is pushing the stick that way */
+  private choose(go: number, sure: boolean, light: boolean) {
+    const s = this.s, p = s.p[0], near = Math.min(...s.p.slice(1).filter(q => !q.out && q.hp > 0).map(q => Math.abs(q.x - p.x) / 100 - Math.max(0, q.giant ?? 0) / 100), 99), foe = Math.atan2(this.foe.z - this.me.z, this.foe.x - this.me.x), off = Math.abs(turn(go, foe));
+    let t: typeof this.things[0] | null = null, best = 9; for (const q of this.things) { const l = Math.hypot(q.x - this.me.x, q.z - this.me.z); if (l < q.r && l < best) { best = l; t = q; } }
+    if (t) { const a = Math.atan2(t.z - this.me.z, t.x - this.me.x); if (near > 1.5 || Math.abs(turn(go, a)) < off) { this.next = { aim: a, t: 16 }; return; } }
+    const reach = [2, 6].includes(p.hero) || p.long ? 99 : p.hero === 1 ? 5.5 : 2.4; this.next = { aim: near > reach && (light ? off > 0.7 : sure && off > 1.3) ? go : null, t: 16 };
+  }
+  /** who stands in the way of this blow, if it is aimed there? The number of the enemy, or 0 */
+  under(id: string, a: number): number {
+    const s = this.s, p = s.p[0], q = shapeOf(id, p.long); let best = 9, who = 0; s.p.forEach((o, j) => { if (!j || o.out || o.hp <= 0) return; const [x, z] = this.toArena(o.x / 100, 0), dx = x - this.me.x, dz = z - this.me.z, off = Math.abs(turn(a, Math.atan2(dz, dx))); if (covers(q, Math.hypot(dx, dz) * 100, off, hurt(o).w) && off < best) { best = off; who = j; } }); return who;
+  }
+  /** a skill is let go, aimed that way over the ground. Whoever stands in its way is who he turns to; nobody there, and it goes exactly where he aimed */
+  private cast(id: string, a: number) { const s = this.s, j = this.under(id, a), k = shapeOf(id).kind; if (j && j !== s.aim) { s.aim = j; s.keep = 20; } this.next = { aim: j || k === 'ring' || k === 'self' ? null : a, t: 16 }; }
+  // ---- a big one can't change his mind in the middle of a blow: from here on it goes the way he had aimed it
+  private vow: number | null = null; private ofrom = 0; /** which way he is turned while it lasts */ get vowed() { return this.vow === null ? undefined : this.way(Math.cos(this.vow), Math.sin(this.vow)); } /** how far to the side of his blow the player stands, metres */ get wide() { if (this.vow === null) return 0; const a = this.me.x - this.foe.x, b = this.me.z - this.foe.z; return a * Math.cos(this.vow) + b * Math.sin(this.vow) < -0.4 ? 9 : Math.abs(b * Math.cos(this.vow) - a * Math.sin(this.vow)); }
+  private swear() {
+    const s = this.s, o = this.o, m = this.pin > 0 && o.giant && o.st === 'move' ? MOVES[o.mv] : null, at = !m ? 0 : m.hits[0]?.at ?? (o.mv === 'xGrab' ? 50 : 0), round = !m || !at || (m.hits[0]?.x0 ?? 0) < -100; if (round) { this.vow = null; return; }
+    if (o.t < at - 22) { this.vow = null; return; } this.vow ??= Math.atan2(this.me.z - this.foe.z, this.me.x - this.foe.x); if (this.wide > (o.giant > 100 ? 1.55 : 1.15) && s.p[0].inv < 2) s.p[0].inv = 2;
+  }
+  /** the foe is s.p[s.aim]. The arena keeps whatever turn it had */
+  begin(s: Sim, g: Ground) { this.kept = { edge: s.edge, open: s.open }; this.s = s; this.g = g; s.edge = FAR; s.open = true; this.on = true; this.pin = -1; this.pull = this.aim = this.vow = this.next = null; this.swing = 0; s.p[0].slant = undefined; this.things = []; this.stroll = this.glance = 0; this.also = []; this.yaw = this.d > 0 ? 0 : Math.PI; this.speed = this.roll = this.vx = this.vz = 0; this.after(); }
+  /** the arena is laid straight again. Whoever calls it decides where the two stand next */
+  end() { if (!this.on) return; this.on = false; this.s.ground = undefined; this.s.p[0].slant = undefined; this.s.edge = this.kept.edge; this.s.open = this.kept.open; this.a = this.ox = this.oz = 0; }
+  /** another duel object, or somebody else has stepped in */ use(s: Sim) { this.s = s; }
+  /** he is in the middle of a blow, or taking one */ get fighting() { return ['move', 'block', 'parry', 'hit', 'dash'].includes(this.s.p[0].st); } /** the foe is about to strike */ get warned() { return this.o.st === 'move'; }
+  /** 1: the foe is further along the line, -1: before */ get d() { const s = this.s; return (this.o.x >= s.p[0].x ? 1 : -1) as 1 | -1; }
+  get gap() { return Math.hypot(this.me.x - this.foe.x, this.me.z - this.foe.z); }
+  toScene(x: number, z: number): [number, number] { const c = Math.cos(this.a), n = Math.sin(this.a); return [x * c + z * n + this.ox, z * c - x * n + this.oz]; }
+  toArena(x: number, z: number): [number, number] { const c = Math.cos(this.a), n = Math.sin(this.a), u = x - this.ox, v = z - this.oz; return [u * c - v * n, u * n + v * c]; }
+  /** before the duel moves. lean: the stick, up is toward the foe. Gives back the buttons the duel should see */
+  before(bits: number, lean: Lean, jump: boolean, dodge: boolean, sent: { id: string; a: number } | null = null) {
+    const p = this.s.p[0], d = this.d, still = p.st === 'idle' || p.st === 'walk'; let out = bits & 0x1f0; this.ofrom = this.o.x; const both = IN.a | IN.b, guard = (bits & both) === both && ++this.held > 9; if ((bits & both) !== both) this.held = 0; if (guard) out &= ~both; const m = Math.hypot(lean.x, lean.y), k = m > 1 ? 1 / m : 1, x = m < 0.2 ? 0 : lean.x * k, y = m < 0.2 ? 0 : lean.y * k; this.wish = { x: 0, z: 0 }; this.running = false; this.from = p.x;
+    if (jump && !this.hopped) out |= IN.U; this.hopped = jump; const back = guard && this.roll <= 0; { const hit = bits & ~this.was & (IN.a | IN.b | IN.c); this.was = bits; if (sent) this.cast(sent.id, sent.a); else if (hit && (still || p.st === 'move' || p.st === 'dash') && p.y <= 0) { const u = m < 0.3 ? Math.cos(this.yaw) : y * d, v = m < 0.3 ? -Math.sin(this.yaw) : x * d, c = Math.cos(this.a), n = Math.sin(this.a); this.choose(Math.atan2(u * n + v * c, u * c - v * n), m >= 0.3, hit === IN.a); } }
+    if (dodge && !this.rolled) this.late = 10; else if (this.late > 0 && this.s.stop <= 0 && this.s.cine <= 0) this.late--;
+    if (this.late > 0 && (still || leaves(p)) && p.y <= 0 && this.s.stop <= 0 && this.s.cine <= 0) { this.late = 0; out |= IN.D; this.roll = 16; const l = m < 0.2 ? 1 : Math.hypot(x, y); this.rollX = m < 0.2 ? 0 : y / l; this.rollZ = m < 0.2 ? 1 : x / l; } this.rolled = dodge; if (p.st === 'hit' || p.st === 'air' || p.st === 'down') this.roll = 0;
+    if (this.roll > 0) { const v = FREE.dodge * Math.sin(this.roll-- / 16 * Math.PI * 0.8 + 0.35); this.wish = { x: this.rollX * v * d, z: this.rollZ * v * d }; }
+    else if (back && (still || p.st === 'block')) { out |= d > 0 ? IN.L : IN.R; if (still) this.wish.z = x * FREE.strafe * d; }
+    else if (still && m >= 0.2) { const v = FREE.run * Math.min(1, m * 1.15) * (p.hero === 5 ? 1.16 : 1) * (p.zip > 0 ? 1.2 : 1) * formed(p); this.wish = { x: y * v * d, z: x * v * d }; this.running = true; if (dodge && m > 0.45) this.sprinting = true; if (m < 0.35) this.sprinting = false; if (this.sprinting) { this.wish.x *= FREE.sprint; this.wish.z *= FREE.sprint; } }
+    else if (p.st === 'jump') { const v = this.sprinting ? 4.6 : 3; this.wish = { x: y * v * d, z: x * v * d }; }
+    if (this.roll > 0 && m > 0.45) this.sprinting = true; else if (this.roll <= 0 && !(still && m >= 0.2) && p.st !== 'jump' && p.st !== 'step') this.sprinting = false;
+    this.bend_(); return out;
+  }
+  /** the duel is told how the ground lies, and how far beside the foe he is striking */ private bend_() { const p = this.s.p[0]; this.s.ground = { a: this.a, ox: this.ox, oz: this.oz }; p.slant = this.aim === null ? undefined : turn(Math.atan2(this.foe.z - this.me.z, this.foe.x - this.me.x) + (p.face === this.d ? 0 : Math.PI), this.aim); }
+  /** after the duel has moved */
+  after() {
+    const s = this.s, p = s.p[0], o = this.o, g = this.g, d = this.d, w0 = this.foe; if (this.glance > 0) this.glance--; if (s.stop > 0 || s.cine > 0) this.wish = { x: 0, z: 0 }; const quick = 1 - Math.exp(-DT * 16), v0 = this.speed, y0 = this.yaw; if (this.next) { if (s.ev.some(e => e.type === 'start' && e.who === 0)) { this.aim = this.next.aim; this.aimT = 2; this.next = null; } else if (s.stop <= 0 && s.cine <= 0 && --this.next.t < 0) this.next = null; } if (p.st !== 'move' && --this.aimT < 0) this.aim = null; { const to = this.aside ? turn(d > 0 ? 0 : Math.PI, this.facing) : 0; this.swing += turn(this.swing, to) * (1 - Math.exp(-DT * (this.aside ? 34 : 13))); } this.swear(); this.vx += (this.wish.x - this.vx) * (this.roll > 0 ? 1 : quick); this.vz += (this.wish.z - this.vz) * (this.roll > 0 ? 1 : quick);
+    let [mx, mz] = this.toArena(p.x / 100 + this.vx * DT, this.vz * DT), [fx, fz] = this.toArena(o.x / 100, 0); const need = o.giant ? Math.max(0, o.giant) / 100 + 0.33 : 0, far = Math.max(g.foe ?? 0.4, need && !g.round ? need + 0.3 + FREE.lane : 0), sx = this.me.x, sz = this.me.z; if (this.aside) { const go = (p.run ?? 0) / 100; mx += Math.cos(this.aim!) * go; mz += Math.sin(this.aim!) * go; if (!o.giant && !MOVES[p.mv].through) { const ex = mx - fx, ez = mz - fz, l = Math.hypot(ex, ez); if (l < 0.7 && l > 1e-3 && !['down', 'air'].includes(o.st)) { mx = fx + ex / l * 0.7; mz = fz + ez / l * 0.7; } } } if (this.vow !== null) { const go = (o.x - this.ofrom) / 100 * o.face, [x, z] = this.toArena(this.ofrom / 100, 0); if (Math.abs(go) < 0.6) { fx = x + Math.cos(this.vow) * go; fz = z + Math.sin(this.vow) * go; } } if (this.pull && s.stop <= 0 && s.cine <= 0) { fx += this.pull.x * DT; fz += this.pull.z * DT; } mx = clip(mx, g.hx - 0.3); mz = clip(mz, g.hz - 0.3); fx = clip(fx, Math.max(0, g.hx - far)); fz = clip(fz, Math.max(0, g.hz - far));
+    { const ex = mx - fx, ez = mz - fz, l = Math.hypot(ex, ez); if (l < need && l > 1e-3) { let a = Math.atan2(ez, ex);
+      // a dash into a big one slips round him, as far as it would have gone: past the side it leans to, or the side with more room
+      if (this.roll > 0) { const b = Math.atan2(sz - fz, sx - fx), ux = mx - sx, uz = mz - sz, go = Math.hypot(ux, uz), side = uz * Math.cos(b) - ux * Math.sin(b); if (!this.slip) this.slip = Math.abs(side) > go * 0.25 ? Math.sign(side) : sx * Math.sin(b) - sz * Math.cos(b) >= 0 ? 1 : -1; a = b + this.slip * go / need; }
+      mx = clip(fx + Math.cos(a) * need, g.hx - 0.3); mz = clip(fz + Math.sin(a) * need, g.hz - 0.3);
+      // with his back to the edge it is the big one who gives way
+      const qx = mx - fx, qz = mz - fz, q = Math.hypot(qx, qz); if (q < need && q > 1e-3 && !g.round) { fx = clip(mx - qx / q * need, Math.max(0, g.hx - far)); fz = clip(mz - qz / q * need, Math.max(0, g.hz - far)); } } if (this.roll <= 0) this.slip = 0; }
+    if (g.round) { const l = Math.hypot(mx, mz), R = g.round - 0.4; if (l > R) { mx *= R / l; mz *= R / l; } }
+    for (const [x, z, r] of g.posts ?? []) { const ex = mx - x, ez = mz - z, l = Math.hypot(ex, ez); if (l < r && l > 1e-3 && p.y < 60) { mx = clip(x + ex / l * r, g.hx - 0.3); mz = clip(z + ez / l * r, g.hz - 0.3); } }
+    this.stroll += (Math.hypot(fx - w0.x, fz - w0.z) / DT - this.stroll) * 0.12; this.solve(mx, mz, fx, fz);
+    { const mid = (p.x + o.x) / 2; if (Math.abs(mid) > 250 && !s.shots.length && s.stop <= 0) { const q = -Math.sign(mid) * 1.2; for (const z of s.p) z.x += q; for (const z of this.also) z.x += q; } } // the ground under them is what moves, so the pair never gets far from the lights
+    this.hold(); const fast = Math.hypot(this.vx, this.vz), go = this.running && fast > 0.3; this.speed += ((go ? fast : 0) - this.speed) * (1 - Math.exp(-DT * 14)); const to = go || this.roll > 0 ? Math.atan2(-this.vz, this.vx) : d > 0 ? 0 : Math.PI; this.yaw += turn(this.yaw, to) * (1 - Math.exp(-DT * (go ? 13 : 20)));
+    this.phase += this.speed * DT * Math.PI * 2 / this.stride(this.pace, this.going); if (this.speed < 0.05) this.phase = 4.4; this.push += ((this.speed - v0) / DT - this.push) * (1 - Math.exp(-DT * 9)); this.bend += (turn(y0, this.yaw) / DT * Math.min(1, this.speed / 3) - this.bend) * (1 - Math.exp(-DT * 8));
+  }
+  private solve(mx: number, mz: number, fx: number, fz: number) { const p = this.s.p[0], o = this.o, d = this.d; this.me = { x: mx, z: mz }; this.foe = { x: fx, z: fz }; const ex = mx - fx, ez = mz - fz, l = Math.hypot(ex, ez); if (l > 0.02) { this.a = Math.atan2(ez, ex) + (d > 0 ? Math.PI : 0); p.x = o.x - d * l * 100; } this.hold(); }
+  private hold() { const o = this.o, c = Math.cos(this.a), n = Math.sin(this.a), { x, z } = this.foe; this.ox = o.x / 100 - (x * c + z * n); this.oz = -(z * c - x * n); if (this.s.ground) { this.s.ground = { a: this.a, ox: this.ox, oz: this.oz }; for (const b of this.s.shots) if (b.ray) lay(this.s, b); } }
+  /** thrown, or helped back up: the fighter is somewhere else at once */ put(x: number, z: number) { this.solve(clip(x, this.g.hx - 0.3), clip(z, this.g.hz - 0.3), this.foe.x, this.foe.z); }
+  /** C3: both of them somewhere else at once, in the middle of a fight */ lay(mx: number, mz: number, fx: number, fz: number) { const f = this.g.foe ?? 0.4; this.vx = this.vz = this.roll = this.late = 0; this.solve(clip(mx, this.g.hx - 0.3), clip(mz, this.g.hz - 0.3), clip(fx, this.g.hx - f), clip(fz, this.g.hz - f)); }
+  /** stand here and there in the arena, in metres. For a new scene, never in the middle of a blow */
+  place(mx: number, mz: number, fx: number, fz: number) { const s = this.s, d = this.d, l = Math.hypot(mx - fx, mz - fz); s.p[s.aim].x = d * l * 50; s.p[0].x = -d * l * 50; this.solve(mx, mz, fx, fz); this.yaw = d > 0 ? 0 : Math.PI; this.vx = this.vz = this.speed = 0; this.after(); }
+  /** 0 standing, 1 on the move */ get going() { return Math.min(1, this.speed / 1.4); } /** 0 walking, 1 running */ get pace() { return Math.max(0, Math.min(1.25, (this.speed - 1.7) / 2.2)); }
+}

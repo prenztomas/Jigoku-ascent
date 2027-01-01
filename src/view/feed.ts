@@ -1,0 +1,23 @@
+// C3. What hangs over Butamaro's food in the fight: how much is left, how many hits it takes, and who gets there first. And the words while he holds you.
+import * as THREE from 'three';
+import './feed.css';
+export interface Bowl { at: THREE.Vector3; full: number; left: number; broken: boolean; /** he is on his way there */ goal: boolean; eating: boolean; /** what he got out of it so far */ fed: number; near: boolean; /** he has only just kicked it over */ rest?: boolean; /** somebody big stands before it */ hid: boolean; /** not food: a bell */ word?: string }
+const el = (c: string, p?: HTMLElement) => { const e = document.createElement('div'); e.className = c; p?.append(e); return e; }, V = new THREE.Vector3();
+export class Feed {
+  private root = el('feed'); private tags: { box: HTMLElement; text: HTMLElement; bar: HTMLElement; pips: HTMLElement; was: string }[] = []; private held = el('grip'); private go: HTMLElement; private push: HTMLElement; private time: HTMLElement;
+  constructor(game: HTMLElement) { this.root.hidden = this.held.hidden = true; for (let i = 0; i < 3; i++) { const box = el('bowl', this.root), text = el('t', box), bar = el('b', box); this.tags.push({ box, text, bar: el('f', bar), pips: el('p', box), was: '' }); } this.go = el('t', this.held); this.push = el('f', el('b', this.held)); this.time = el('f', el('b time', this.held)); this.chime.hidden = true; game.append(this.root, this.held, this.chime); }
+  show(on: boolean, l: Bowl[], cam: THREE.PerspectiveCamera, thumbs: boolean) {
+    this.root.hidden = !on; if (!on) return; this.tags.forEach((g, i) => { if (i >= l.length) g.box.hidden = true; }); l.forEach((o, i) => { const g = this.tags[i]; g.box.classList.toggle('plain', !!o.word); const state = o.eating ? 'eating' : o.goal ? 'goal' : o.broken ? 'broken' : o.near ? 'near' : '', text = o.word && !o.near ? o.word : o.word ? 'Stand here!' : o.eating ? `+${Math.round(o.fed)} health!` : o.broken ? 'No food' : o.near && !o.rest ? thumbs ? 'Attack: kick it over!' : 'Kick it over! (F)' : o.goal ? 'He’s coming to eat!' : 'His food';
+      const p = V.copy(o.at).project(cam), back = V.z > 1; let x = back ? -p.x : p.x, y = back ? -0.6 : p.y; const m = thumbs ? 0.62 : 0.8, off = x > m || x < -0.42 || back; if (back) x = Math.sign(x || 1) * m; x = Math.max(-0.3, Math.min(m, x)); g.box.hidden = o.hid && !o.goal && !o.near; y = Math.max(-0.35, Math.min(0.5, y));
+      g.box.style.left = `${(x + 1) * 50}%`; g.box.style.top = `${(1 - y) * 50}%`; const key = `${o.word}${state}|${text}|${o.left}|${off ? x > 0 ? 'r' : 'l' : ''}`; if (key !== g.was) { g.was = key; g.box.className = `bowl ${o.word ? 'plain' : ''} ${state} ${off ? x > 0 ? 'off right' : 'off left' : ''}`; g.text.textContent = text; g.pips.innerHTML = o.broken || !o.word ? '' : '<i></i>'.repeat(o.left) + '<i class="x"></i>'.repeat(3 - o.left); } g.bar.style.width = `${Math.round(o.full * 100)}%`; });
+  }
+  /** at a bell, with his own eyes: how many swings are left, and the word for right now */
+  bell(o: { left: number; word: string; lit: boolean; rung: number; wait: number } | 'hint' | null, thumbs: boolean) {
+    this.chime.hidden = !o; if (!o) return; if (o === 'hint') { if (this.was !== o) { this.was = o; this.chime.className = 'chime hint'; this.call.textContent = 'Go to the gold light!'; this.pips.innerHTML = ''; } return; }
+    // a ring closes on the button; when it touches, that's the moment
+    const idle = !!o.rung || !!o.word && !o.lit; this.shut.style.transform = `scale(${1 + o.wait * 2.1})`; this.shut.style.opacity = idle ? '0' : String(1 - o.wait * 0.55); const w = o.word || (thumbs ? 'Tap when the ring closes' : 'Press F when the ring closes'), key = w + o.left + o.lit; if (key === this.was) return; this.was = key; this.chime.className = `chime ${o.lit || o.rung ? 'now' : ''} ${o.word ? 'big' : ''} ${idle ? 'idle' : ''}`; this.call.textContent = w; this.face.textContent = thumbs ? 'TAP' : 'F'; this.pips.innerHTML = o.rung ? '' : '<i></i>'.repeat(Math.max(0, o.left)) + '<i class="x"></i>'.repeat(3 - Math.max(0, o.left));
+  }
+  private chime = el('chime'); private call = el('t', this.chime); private key = el('key', this.chime); private face = el('face', this.key); private shut = el('shut_', this.key); private pips = el('p', this.chime); private was = '';
+  /** t: time left, k: how far out, both 0 to 1 */
+  grip(o: { t: number; k: number } | null, thumbs: boolean) { this.held.hidden = !o; if (!o) return; this.go.textContent = thumbs ? 'Tap attack! Get out!' : 'Press F again and again!'; this.push.style.width = `${o.k * 100}%`; this.time.style.width = `${Math.max(0, o.t) * 100}%`; }
+}

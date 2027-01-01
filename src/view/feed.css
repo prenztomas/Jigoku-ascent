@@ -1,0 +1,29 @@
+.feed,.grip{position:absolute;inset:0;pointer-events:none;z-index:4}
+.bowl{position:absolute;transform:translate(-50%,-100%);display:grid;justify-items:center;gap:.22em;color:#ffe9b0;font:400 clamp(10px,1.15cqw,19px)/1.1 "Dela Gothic One",sans-serif;white-space:nowrap}
+.bowl .t{-webkit-text-stroke:.22em #050a0a;paint-order:stroke fill}
+.bowl .b{width:5.6em;height:.5em;background:#050a0a;padding:.1em;transform:skewX(-14deg)}.bowl .f{height:100%;background:#f0a830}
+.bowl .p{display:flex;gap:.3em;height:.8em}.bowl i{width:.72em;height:.72em;background:#ffd24a;box-shadow:0 0 0 .14em #050a0a;transform:rotate(45deg)}.bowl i.x{background:#3a3024}
+.bowl.off .p{display:none}.bowl.off.right .t::after{content:" ▶"}.bowl.off.left .t::before{content:"◀ "}
+.bowl.near{color:#fff;font-size:clamp(13px,1.6cqw,26px)}
+.bowl.goal{color:#ff6a50;font-size:clamp(14px,1.75cqw,29px);animation:feedbeat .5s infinite alternate}.bowl.goal .f{background:#ff4a30}
+.bowl.eating{color:#7dff8a;font-size:clamp(15px,1.95cqw,32px)}.bowl.eating .f{background:#ff4a30}
+.bowl.broken{color:#9a8f7c;opacity:.75}.bowl.broken .b{display:none}
+@keyframes feedbeat{to{scale:1.1}}
+.grip{display:grid;align-content:end;justify-items:center;gap:.5em;padding-bottom:17cqh;font:400 clamp(20px,3.4cqw,56px)/1.1 "Dela Gothic One",sans-serif;color:#fff;box-shadow:inset 0 0 16cqw 4cqw #1a0508}
+.grip[hidden],.feed[hidden],.bowl[hidden]{display:none}
+.grip .t{-webkit-text-stroke:.2em #050a0a;paint-order:stroke fill;animation:feedbeat .16s infinite alternate}
+.grip .b{width:9em;height:.55em;background:#050a0a;padding:.1em;transform:skewX(-14deg)}.grip .f{height:100%;background:#ffd24a}.grip .time{height:.26em}.grip .time .f{background:#ff4a30}
+.cutting .feed,.scene .feed{display:none}
+.gripped :is(#skills,#skills *,#side,#combo,.freepad,.freepad button,.teach,.crew,#stick,#hop,#menuB){visibility:hidden!important}.thumbs.gripped :is(#skills,#skills *){visibility:visible!important}
+.bowl.plain :is(.b,.p){display:none}
+.chime{position:absolute;inset:0;z-index:4;pointer-events:none;display:grid;align-content:end;justify-items:center;gap:.5em;padding-bottom:9cqh;font:400 clamp(16px,2.3cqw,38px)/1.1 "Dela Gothic One",sans-serif;color:#ffe9b0;box-shadow:inset 0 0 14cqw 3cqw #0c0608}
+.chime[hidden]{display:none}.chime .t{-webkit-text-stroke:.2em #050a0a;paint-order:stroke fill}.chime.big{font-size:clamp(22px,3.8cqw,62px)}
+.chime.now{color:#ffd24a;box-shadow:inset 0 0 14cqw 3cqw #ffb03066}.chime.now .t{animation:feedbeat .12s infinite alternate}
+.chime .p{display:flex;gap:.6em;font-size:clamp(16px,2.3cqw,38px);height:.7em}.chime i{width:.6em;height:.6em;background:#ffd24a;box-shadow:0 0 0 .12em #050a0a;transform:rotate(45deg)}.chime i.x{background:#3a3024}
+.chime.hint{align-content:start;padding:25cqh 0 0;box-shadow:none;color:#ffd24a;font-size:clamp(20px,3cqw,48px)}.chime.hint .t{animation:feedbeat .5s infinite alternate}
+.thumbs .chime{padding-bottom:21cqh}.thumbs .chime.hint{padding:33cqh 0 0}.cutting .chime,.scene .chime{display:none}
+.chime .key{position:relative;width:3.1em;height:3.1em;display:grid;place-items:center;font-size:clamp(20px,2.7cqw,44px);margin:.55em 0 .3em}.chime.hint .key{display:none}
+.chime .face{width:100%;height:100%;display:grid;place-items:center;border-radius:50%;background:#0a1414e6;border:.12em solid #ffe9b0;box-shadow:0 0 0 .1em #050a0a;color:#fff;box-sizing:border-box}.chime .shut_{position:absolute;inset:0;border-radius:50%;border:.16em solid #ffd24a;box-shadow:0 0 .5em #ffb030,0 0 0 .05em #050a0a;box-sizing:border-box}
+.chime.now .face{background:#ffd24a;color:#1a0c04;border-color:#fff;scale:1.12}.chime.idle .key{opacity:.35}.chime.now.idle .key{opacity:1}
+.thumbs .chime{padding-bottom:5cqh}.thumbs.gripped:has(.chime:not([hidden])) :is(#skills,#skills *){visibility:hidden!important}
+.chime .key{margin-top:1.45em}.gripped #meters{visibility:hidden}

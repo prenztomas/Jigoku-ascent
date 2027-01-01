@@ -1,14 +1,14 @@
 // Kaouma's body language. Every pose is written as changes to his guard stance.
 import type { PartialPose, Pose } from './poser';
-export const STANCE: Pose = { hx: -0.03, hy: 0.81, hz: 0, yaw: 0.85, lean: 0.02, roll: 0, cy: 0.12, cp: 0.12, cr: 0.05, ny: 0.5, np: -0.04, lx: 0.42, ly: 1.1, lz: 0.02, rx: 0.12, ry: 1.2, rz: 0.24, le: 0.3, re: 0.1, fx: 0.33, fy: 0, fz: -0.09, fp: 0, gx: -0.33, gy: 0, gz: 0.13, gp: 0, spin: 0, turn: 0, lift: 0 };
+export const STANCE: Pose = { nr: 0, lt: 0, rt: 0, hx: -0.03, hy: 0.81, hz: 0, yaw: 0.85, lean: 0.02, roll: 0, cy: 0.12, cp: 0.12, cr: 0.05, ny: 0.5, np: -0.04, lx: 0.42, ly: 1.1, lz: 0.02, rx: 0.12, ry: 1.2, rz: 0.24, le: 0.3, re: 0.1, fx: 0.33, fy: 0, fz: -0.09, fp: 0, gx: -0.33, gy: 0, gz: 0.13, gp: 0, spin: 0, turn: 0, lift: 0, free: 0, ls: 0, lb: 0, lo: 0, rs: 0, rb: 0, ro: 0, bx: 0.5, by: 0.8, bz: 0 };
 export const P = (o: PartialPose): Pose => ({ ...STANCE, ...o });
 
 export type Key = [frame: number, pose: Pose, ease?: 'snap' | 'in' | 'out'];
 const crouch = { hy: 0.7, lean: 0.35, cp: 0.25 };
 const T = (total: number, ...k: Key[]): Key[] => [[0, STANCE], ...k, [total, STANCE, 'out']];
 export const MOVE_POSES: Record<string, Key[]> = {
-  L1: T(28, [6, P({ yaw: 0.35, lx: 0.24, ly: 1.24, hx: -0.04, hy: 0.81 }), 'out'], [10, P({ yaw: 1.15, cy: 0.35, lean: 0.14, hx: 0.12, lx: 0.86, ly: 1.4, lz: 0, rx: 0.12, ry: 1.2, fx: 0.46, ny: 0.1 }), 'snap'], [15, P({ yaw: 1.1, cy: 0.3, lean: 0.14, hx: 0.12, lx: 0.84, ly: 1.39, lz: 0, rx: 0.12, ry: 1.2, fx: 0.46 })]),
-  L2: T(29, [6, P({ yaw: 1.2, cy: 0.35, rx: -0.12, ry: 1.12, rz: 0.36, hx: 0, hy: 0.79 }), 'out'], [10, P({ yaw: -0.45, cy: -0.45, lean: 0.2, cp: 0.12, hx: 0.17, hy: 0.8, rx: 0.92, ry: 1.36, rz: -0.02, re: 0.35, lx: 0.2, ly: 1.2, lz: -0.2, fx: 0.42, gx: -0.36, gp: 0.6, ny: -0.1 }), 'snap'], [16, P({ yaw: -0.4, cy: -0.4, lean: 0.2, cp: 0.12, hx: 0.17, hy: 0.8, rx: 0.89, ry: 1.35, rz: -0.02, re: 0.35, lx: 0.2, ly: 1.2, lz: -0.2, fx: 0.42, gx: -0.36, gp: 0.6 })]),
+  L1: T(28, [6, P({ yaw: 0.25, lx: 0.24, ly: 1.24, hx: -0.12, hy: 0.76, lean: -0.02, fx: 0.38, fy: 0.07, fp: -0.2, gx: -0.36 }), 'out'], [10, P({ yaw: 1.15, cy: 0.35, lean: 0.16, hx: 0.2, hy: 0.79, lx: 0.94, ly: 1.4, lz: 0, rx: 0.12, ry: 1.2, fx: 0.56, gx: -0.3, gp: 0.7, ny: 0.1 }), 'snap'], [15, P({ yaw: 1.1, cy: 0.3, lean: 0.16, hx: 0.2, hy: 0.79, lx: 0.91, ly: 1.39, lz: 0, rx: 0.12, ry: 1.2, fx: 0.56, gx: -0.3, gp: 0.7 })]),
+  L2: T(29, [6, P({ yaw: 1.2, cy: 0.35, rx: -0.12, ry: 1.12, rz: 0.36, hx: -0.08, hy: 0.74, lean: 0, fx: 0.4, gx: -0.36, gp: 0.15 }), 'out'], [10, P({ yaw: -0.6, cy: -0.4, lean: 0.22, cp: 0.12, hx: 0.25, hy: 0.79, rx: 0.92, ry: 1.36, rz: -0.02, re: 0.35, lx: 0.2, ly: 1.2, lz: -0.2, fx: 0.5, gx: -0.24, gp: 1.0, ny: -0.1 }), 'snap'], [16, P({ yaw: -0.52, cy: -0.36, lean: 0.22, cp: 0.12, hx: 0.25, hy: 0.79, rx: 0.89, ry: 1.35, rz: -0.02, re: 0.35, lx: 0.2, ly: 1.2, lz: -0.2, fx: 0.5, gx: -0.24, gp: 1.0 })]),
   L3: T(40, [7, P({ yaw: 1.3, cy: 0.3, hy: 0.8, lx: 0.3, rx: 0.3, ry: 1.25, gx: -0.2, gy: 0.12, gz: 0.2 }), 'out'], [11, P({ yaw: 0.2, lean: -0.25, hy: 0.88, gx: 0.15, gy: 0.62, gz: 0.45, lx: 0.2, ly: 1.3, rx: -0.1, ry: 1.1, rz: 0.4 })], [14, P({ yaw: -0.65, cy: 0.25, lean: -0.42, roll: -0.2, cp: 0.1, hx: 0.05, hy: 0.92, gx: 0.92, gy: 1.24, gz: 0.02, gp: -0.5, fx: 0.12, lx: 0.1, ly: 1.22, lz: -0.25, rx: -0.4, ry: 1.12, rz: 0.2, ny: 0.35, np: -0.3 }), 'snap'], [20, P({ yaw: -0.95, cy: 0.2, lean: -0.4, roll: -0.2, hx: 0.05, hy: 0.92, gx: 0.82, gy: 1.2, gz: -0.2, gp: -0.5, fx: 0.12, lx: 0.1, ly: 1.22, lz: -0.25, rx: -0.42, ry: 1.1, rz: 0.1, ny: 0.4, np: -0.3 })], [29, P({ yaw: -0.2, hy: 0.82, gx: 0.22, gy: 0.1, gz: 0.1 })]),
   La: T(30, [7, P({ yaw: 1.2, hy: 0.76, rx: -0.05, ry: 1.02, rz: 0.3 }), 'out'], [12, P({ yaw: -0.2, cy: -0.3, lean: 0.24, hx: 0.2, hy: 0.77, rx: 0.84, ry: 1.28, rz: 0.02, lx: 0.05, ly: 1.05, lz: -0.26, fx: 0.5, gp: 0.5 }), 'snap'], [18, P({ yaw: -0.2, cy: -0.3, lean: 0.24, hx: 0.2, hy: 0.77, rx: 0.82, ry: 1.27, rz: 0.02, lx: 0.05, ly: 1.05, lz: -0.26, fx: 0.5, gp: 0.5 })]),
   H1: T(40, [6, P({ ...crouch, yaw: 0.9, lx: 0.1, ly: 0.98, rx: -0.2, ry: 0.92, rz: 0.3, gp: 0.6 }), 'out'], [14, P({ ...crouch, lean: 0.6, yaw: 0.5, hx: 0.05, lx: 0.12, ly: 1.0, rx: -0.35, ry: 0.9, rz: 0.34, fx: 0.5, gx: -0.55, gy: 0.05, gp: 0.9 })], [17, P({ yaw: 1.15, cy: 0.4, lean: 0.34, hx: 0.2, hy: 0.76, lx: 0.94, ly: 1.24, lz: 0, rx: -0.05, ry: 1.1, fx: 0.56, gx: -0.46, gp: 0.7 }), 'snap'], [26, P({ yaw: 1.1, cy: 0.35, lean: 0.32, hx: 0.2, hy: 0.76, lx: 0.9, ly: 1.24, lz: 0, rx: -0.05, ry: 1.1, fx: 0.56, gx: -0.46, gp: 0.7 })]),
@@ -23,28 +23,73 @@ export const MOVE_POSES: Record<string, Key[]> = {
   Sa: T(34, [12, P({ yaw: 1.3, hy: 0.86, lean: 0, cp: 0.12, lx: 0.24, ly: 1.2, lz: 0.2, rx: 0.2, ry: 1.2, rz: 0.24, le: 0.5, re: 0.5, np: 0.3 }), 'out'], [20, P({ yaw: 1.35, hy: 0.84, cp: -0.22, lx: 0.45, ly: 0.95, lz: -0.2, rx: -0.28, ry: 0.95, rz: 0.4, np: -0.35 }), 'snap']),
   J1: [[0, P({ hy: 0.9, fx: 0.2, fy: 0.3, gx: -0.1, gy: 0.35 })], [5, P({ hy: 0.95, lean: -0.3, gx: 0.3, gy: 1.35, fx: -0.05, fy: 0.35, rx: -0.3, ry: 1.2 }), 'out'], [8, P({ hy: 0.92, yaw: 0.2, lean: 0.12, gx: 0.72, gy: 0.36, gz: 0.05, gp: 0.1, fx: -0.12, fy: 0.42, fp: 0.6, lx: 0.1, ly: 1.4, rx: -0.42, ry: 1.3, rz: 0.4 }), 'snap'], [30, P({ hy: 0.9, lean: 0.12, gx: 0.6, gy: 0.3, fx: -0.1, fy: 0.34 })]],
 };
+/** a dash is one long running stride: pushed off the back foot, stretched out in the air, caught on the front foot */
+const DASH: Key[] = [[0, STANCE], [3, P({ hy: 0.72, hx: 0.08, lean: 0.46, yaw: 0.55, lx: 0.24, ly: 1.02, rx: 0.1, ry: 1.08, rz: 0.3, fx: 0.4, fy: 0.2, fp: -0.1, gx: -0.46, gy: 0.1, gp: 0.95, np: -0.3 }), 'out'], [8, P({ hy: 0.83, hx: 0.06, lean: 0.56, yaw: 0.3, cy: 0.2, lx: 0.12, ly: 0.98, lz: -0.2, rx: 0.42, ry: 1.12, rz: 0.2, fx: 0.52, fy: 0.12, fp: -0.25, gx: -0.6, gy: 0.36, gp: 1.35, np: -0.42 })], [12, P({ hy: 0.71, hx: 0.04, lean: 0.36, yaw: 0.6, lx: 0.34, ly: 1.02, rx: 0.16, ry: 1.12, rz: 0.26, fx: 0.4, gx: -0.36, gy: 0.2, gp: 0.95, np: -0.2 })], [17, STANCE]];
 const S = (a: number) => Math.sin(a);
 export function lerp(a: Pose, b: Pose, t: number): Pose { const o = {} as Pose; for (const k in a) { const q = k as keyof Pose; o[q] = a[q] + (b[q] - a[q]) * t; } return o; }
-export function track(keys: Key[], t: number): Pose {
+/** a blow starts in the feet: into every quick key the feet and hips arrive LEAD frames before the arm and the chest halfway between, and they let go again just after it lands. A foot that does the kicking keeps the arm's time */
+const LEAD = 2.6, LOW = ['hx', 'hy', 'hz', 'yaw', 'lean', 'roll', 'fx', 'fy', 'fz', 'fp', 'gx', 'gy', 'gz', 'gp'] as const, MID = ['cy', 'cp', 'cr'] as const;
+export function track(keys: Key[], t: number): Pose { return after(led(keys, t), keys, t); }
+function led(keys: Key[], t: number): Pose {
+  const o = { ...at(keys, t) }; let k = 0, hit: Pose | null = null; for (let i = 1; i < keys.length; i++) { if (keys[i][2] !== 'snap') continue; const a = keys[i - 1][0], b = keys[i][0], u = t < a ? (t - a + 4) / 4 : t <= b ? 1 : 1 - (t - b) / 6; if (u > k) { k = Math.min(1, u); hit = keys[i][1]; } }
+  if (!hit) return o; k = k * k * (3 - 2 * k); const low = at(keys, t + LEAD * k), mid = at(keys, t + LEAD * 0.5 * k); for (const n of LOW) if (!(n[0] === 'f' && hit.fy > 0.3 || n[0] === 'g' && hit.gy > 0.3)) o[n] = low[n]; for (const n of MID) o[n] = mid[n]; return o;
+}
+/** where the shoulder (1.42 up the body) or the hip joint is in a pose. The limbs swing round these */
+const joint = (p: Pose, side: number, leg: boolean): [number, number, number] => { const y = p.yaw + (leg ? 0 : p.cy), up = leg ? 0 : 0.46, w = side * (leg ? 0.105 : 0.21); return [p.hx + Math.sin(p.lean + (leg ? 0 : p.cp * 0.5)) * up - w * Math.sin(y), p.hy + Math.cos(p.lean) * up, p.hz + w * Math.cos(y)]; };
+/** a hand or a raised foot goes from a to b in an arc round its joint, the way a limb does, not along a ruler */
+const arc = (a: number[], b: number[], ja: number[], jb: number[], j: number[], u: number): number[] | null => {
+  const A = a.map((v, i) => v - ja[i]), B = b.map((v, i) => v - jb[i]), la = Math.hypot(...A), lb = Math.hypot(...B); if (la < 0.08 || lb < 0.08) return null;
+  const c = Math.max(-1, Math.min(1, (A[0] * B[0] + A[1] * B[1] + A[2] * B[2]) / la / lb)), w = Math.acos(c); if (w < 0.05 || w > 2.7) return null;
+  const l = la + (lb - la) * u, f = Math.sin((1 - u) * w) / Math.sin(w) / la, g = Math.sin(u * w) / Math.sin(w) / lb, k = 1 - Math.max(0, Math.min(1, (w - 2.1) / 0.6)); return A.map((v, i) => { const line = a[i] + (b[i] - a[i]) * u; return line + (j[i] + (v * f + B[i] * g) * l - line) * k; });
+};
+const swing = (a: Pose, b: Pose, u: number): Pose => {
+  const o = lerp(a, b, u); if (u <= 0 || u >= 1 || a.free > 0 || b.free > 0) return o;
+  for (const [x, y, z, side, leg] of [['lx', 'ly', 'lz', -1, false], ['rx', 'ry', 'rz', 1, false], ['fx', 'fy', 'fz', -1, true], ['gx', 'gy', 'gz', 1, true]] as const) { const up = leg ? Math.max(0, Math.min(1, (Math.min(a[y], b[y]) + Math.abs(a[y] - b[y]) * 0.5 - 0.12) / 0.2)) : 1; if (!up) continue; const q = arc([a[x], a[y], a[z]], [b[x], b[y], b[z]], joint(a, side, leg), joint(b, side, leg), joint(o, side, leg), u); if (q) { o[x] += (q[0] - o[x]) * up; o[y] = Math.max(leg ? 0 : -9, o[y] + (q[1] - o[y]) * up); o[z] += (q[2] - o[z]) * up; } }
+  return o;
+};
+function at(keys: Key[], t: number): Pose {
   let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= t) i++;
   if (i >= keys.length - 1) return keys[keys.length - 1][1];
   const [t0, a] = keys[i], [t1, b, e] = keys[i + 1]; let u = (t - t0) / (t1 - t0);
-  u = e === 'snap' ? u * u * u : e === 'out' ? 1 - (1 - u) ** 2.4 : u * u * (3 - 2 * u);
-  return lerp(a, b, u);
+  u = e === 'snap' ? u * u * u : e === 'out' ? 1 - (1 - (i ? u ** 1.35 : u)) ** 2.4 : u * u * (3 - 2 * u); // out of a blow the weight has to be got moving first
+  return swing(a, b, u);
 }
+/** what is left of a blow after it lands: the chest runs on and comes back, the head after it, the idle arm last. Nothing in this moves before the moment of contact */
+const AFTER: [readonly (keyof Pose)[], number, number][] = [[['lean', 'roll'], 0.07, 0], [['cy', 'cp', 'cr'], 0.20, 0.5], [['ny', 'np', 'nr'], 0.32, 2], [['ly', 'ry'], 0.07, 1], [['lx', 'rx', 'lz', 'rz'], 0.05, 1.5]];
+function after(o: Pose, keys: Key[], t: number) {
+  for (let i = 1; i < keys.length; i++) { if (keys[i][2] !== 'snap' || t <= keys[i][0]) continue; const a = keys[i - 1][1], b = keys[i][1], end = Math.min(1, (keys[keys.length - 1][0] - t) / 6); for (const [names, much, late] of AFTER) { const q = t - keys[i][0] - late; if (q <= 0 || q > 30) continue; const k = much * Math.exp(-q / 5.5) * Math.sin(q * 0.48) * end; for (const n of names) o[n] += Math.max(-1.2, Math.min(1.2, b[n] - a[n])) * k; } }
+  return o;
+}
+/** where a blow landed: 2 on the head, 1 in the body, 0 on the legs. side: 1 it came from his left, -1 from his right. n goes up with every blow, so the same one twice in a row still shows twice */
+export interface Struck { high: 0 | 1 | 2; side: 1 | -1; n: number }
+/** which limb of this move does the hitting, and how high it is at that moment, read from the pose itself */
+export function struckBy(mv: string, at: number): Omit<Struck, 'n'> {
+  const keys = MOVE_POSES[mv]; if (!keys) return { high: 2, side: 1 }; const p = track(keys, at), limbs: [number, number, 1 | -1][] = [[p.lx, p.ly, 1], [p.rx, p.ry, -1]]; if (p.fy > 0.35) limbs.push([p.fx + 0.1, p.fy, 1]); if (p.gy > 0.35) limbs.push([p.gx + 0.1, p.gy, -1]);
+  const [, y, side] = limbs.reduce((a, b) => b[0] > a[0] ? b : a); return { high: y > 1.32 ? 2 : y > 0.72 ? 1 : 0, side };
+}
+/** the body gives where it was hit: the head is thrown round, the belly folds, or the leg goes out from under him */
+function reel(hit: Struck, hard: number): Pose {
+  const d = hit.side, h = hard; if (hit.high === 2) return P({ yaw: 0.85 - 0.45 * d, lean: -0.32 * h, cp: -0.2, cy: 0.12 - 0.35 * d * h, cr: 0.16 * d, hx: -0.12, hy: 0.8, np: -0.45 * h, ny: 0.5 - 1.0 * d, nr: 0.3 * d, lx: 0.3 - 0.1 * d, ly: 1.05, lz: -0.32, rx: -0.12 + 0.1 * d, ry: 0.98, rz: 0.42, fx: 0.4, fp: -0.3 });
+  if (hit.high === 1) return P({ yaw: 0.8 - 0.25 * d, lean: 0.38 * h, cp: 0.42, cr: 0.12 * d, hx: -0.24, hy: 0.73, np: 0.1, ny: 0.35, lx: 0.3, ly: 0.92, lz: -0.06, le: 0.4, rx: 0.22, ry: 0.9, rz: 0.2, re: 0.4, fx: 0.24, gx: -0.42, gp: 0.4 });
+  return P({ yaw: 0.7, lean: 0.26 * h, roll: 0.2 * d, cp: 0.12, hx: -0.02, hy: 0.62, np: 0.2, ny: 0.4, lx: 0.44, ly: 0.92, lz: -0.3, rx: 0.02, ry: 1.0, rz: 0.46, fx: 0.16, gx: -0.4, gp: 0.7 });
+}
+/** both feet meet the ground and the knees take it. k: 1 at the moment of landing, 0 when it is over */
+export const settle = (p: Pose, k: number): Pose => ({ ...p, hy: p.hy - 0.17 * k, lean: p.lean + 0.2 * k, cp: p.cp + 0.12 * k, np: p.np - 0.1 * k, ly: p.ly - 0.16 * k, ry: p.ry - 0.18 * k, lz: p.lz - 0.12 * k, rz: p.rz + 0.12 * k });
 /** what the body should look like for a given fighter state */
-export function poseFor(st: string, t: number, stun: number, mv: string, walk: number, clock: number, vy: number, hitKind: string, y: number): Pose {
+export function poseFor(st: string, t: number, stun: number, mv: string, walk: number, clock: number, vy: number, hitKind: string, y: number, struck: Struck = { high: 2, side: 1, n: 0 }): Pose {
   const b = S(clock * 3.1), breathe = { hy: STANCE.hy + b * 0.012, ly: STANCE.ly + b * 0.018, ry: STANCE.ry + b * 0.02, cp: STANCE.cp + b * 0.02 };
   switch (st) {
     case 'move': return track(MOVE_POSES[mv] ?? MOVE_POSES.L1, t);
-    case 'walk': { const w = walk / 34, s = S(w), c = Math.cos(w); return P({ ...breathe, hy: 0.83 + 0.02 * Math.abs(c), lean: 0.1, fx: 0.24 + 0.17 * s, fy: Math.max(0, c) * 0.09, gx: -0.26 - 0.17 * s, gy: Math.max(0, -c) * 0.09, gp: Math.max(0, -c) * 0.4, yaw: 0.75 + s * 0.08 }); }
-    case 'dash': { const u = Math.min(1, t / 5); return lerp(STANCE, P({ hy: 0.72, lean: 0.52, yaw: 0.45, lx: 0.2, ly: 1.0, rx: -0.25, ry: 0.95, rz: 0.34, fx: 0.52, fy: t < 9 ? 0.08 : 0, gx: -0.52, gy: 0.06, gp: 0.9, np: -0.4 }), t > 11 ? Math.max(0, (16 - t) / 5) : u); }
+    case 'walk': return P(breathe); // the feet are put under him afterwards, by `stalk` in gait.ts
+    case 'dash': return track(DASH, t);
     case 'bdash': { const u = Math.min(1, t / 4); return lerp(STANCE, P({ hy: 0.8, lean: -0.24, lx: 0.4, ly: 1.36, rx: 0.2, ry: 1.2, fx: 0.42, fy: 0.07, gx: -0.24, gy: t < 10 ? 0.05 : 0, lift: t < 12 ? 0.05 : 0 }), t > 12 ? Math.max(0, (20 - t) / 8) : u); }
-    case 'step': { const u = S(Math.min(1, t / 26) * Math.PI); return lerp(STANCE, P({ hy: 0.7, roll: -0.35, yaw: 0.2, lx: 0.3, ly: 1.1, fz: -0.25, gz: 0.25, fx: 0.18, gx: -0.2 }), u); }
+    case 'step': { // pushed off one foot, weight thrown over onto the other, then the first one comes after it. Out, and back in
+      const v = Math.min(1, t / 26), u = S(v * Math.PI), w = S(v * Math.PI * 2), up = (a: number, b: number) => v > a && v < b ? S((v - a) / (b - a) * Math.PI) : 0;
+      return lerp(STANCE, P({ hy: 0.7, roll: -0.34 * w, cr: 0.14 * w, yaw: 0.45, cy: 0.05, lean: 0.12, lx: 0.32, ly: 1.12, rx: 0.1, ry: 1.18, fz: -0.09 - 0.2 * Math.max(0, -w), gz: 0.13 + 0.24 * Math.max(0, w), fy: 0.1 * up(0.24, 0.5) + 0.12 * up(0.52, 0.76), gy: 0.12 * up(0, 0.26) + 0.1 * up(0.74, 0.98), fx: 0.24, gx: -0.24 }), Math.min(1, u * 1.5)); }
     case 'jump': { const u = vy > 0 ? 0 : 1; return lerp(P({ hy: 0.94, lean: 0.12, lx: 0.3, ly: 1.5, rx: -0.12, ry: 1.36, rz: 0.36, fx: 0.24, fy: 0.42, fp: 0.5, gx: -0.16, gy: 0.22, gp: 0.8 }), P({ hy: 0.9, lean: 0.16, lx: 0.42, ly: 1.3, rx: -0.05, ry: 1.4, rz: 0.42, fx: 0.26, fy: 0.16, fp: 0.3, gx: -0.2, gy: 0.3, gp: 0.6 }), u ? Math.min(1, -vy / 5) : 0); }
     case 'parry': return t < 10 ? P({ yaw: 0.9, hy: 0.8, lx: 0.52, ly: 1.42, lz: 0.02, rx: 0.44, ry: 1.2, rz: 0.12, le: 0.4, cp: -0.1 }) : P({ yaw: 0.8, hy: 0.78, lx: 0.4, ly: 1.1, lean: 0.12 });
     case 'block': { const k = Math.max(0, 1 - t / 9); return P({ yaw: 0.5, hy: 0.76, lean: -0.04 - 0.12 * k, hx: -0.05 * k, lx: 0.28, ly: 1.42, lz: 0.02, rx: 0.24, ry: 1.36, rz: 0.12, le: 0.45, re: 0.4, np: 0.2 }); }
-    case 'hit': { const k = Math.max(0.25, 1 - t / Math.max(8, stun)); const f = hitKind === 'heavy' ? 1.4 : 1; return lerp(STANCE, P({ yaw: 1.1, lean: -0.42 * f, cp: -0.2, hx: -0.12, hy: 0.8, np: -0.75, ny: 0.5, lx: 0.3, ly: 1.05, lz: -0.32, rx: -0.12, ry: 0.98, rz: 0.42, fx: 0.4, fp: -0.3 }), k); }
+    case 'hit': { const k = Math.max(0.25, 1 - t / Math.max(8, stun)); return lerp(STANCE, reel(struck, hitKind === 'heavy' ? 1.4 : 1), k); }
     case 'crush': { const w = S(clock * 7) * 0.06; return P({ yaw: 0.8, lean: 0.12 + w, cp: 0.3, hy: 0.74, hx: w, np: 0.5, lx: 0.24, ly: 0.8, lz: -0.2, rx: 0.02, ry: 0.78, rz: 0.36, cr: w }); }
     case 'air': { const up = vy > 0; return lerp(P({ hy: 0.95, lean: 0, spin: 0.9, yaw: 0.9, cp: -0.35, np: -0.5, lx: 0.1, ly: 1.65, lz: -0.36, rx: -0.2, ry: 1.6, rz: 0.42, fx: 0.34, fy: 0.3, gx: 0.2, gy: 0.2, gz: 0.2 }), P({ hy: 0.95, spin: 1.55, yaw: 0.9, cp: -0.2, np: -0.3, lx: 0.2, ly: 1.5, lz: -0.4, rx: 0, ry: 1.6, rz: 0.45, fx: 0.3, fy: 0.12, gx: 0.12, gy: 0.05, gz: 0.2 }), up ? Math.max(0, 1 - vy / 9) * 0.5 : Math.min(1, 0.5 - vy / 9)); }
     case 'splat': return P({ hy: 0.95, yaw: 0.75, lean: -0.12, cp: -0.32, np: -0.5, lx: -0.05, ly: 1.62, lz: -0.55, rx: -0.12, ry: 1.52, rz: 0.55, fx: 0.18, fy: 0.12, gx: -0.02, gy: 0.05, gz: 0.24, fp: 0.6, gp: 0.6 });

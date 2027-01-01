@@ -1,6 +1,6 @@
 # 地獄 Jigoku Ascent
 
-A martial arts fighting game set in the Japanese Hells, played in the browser. This is an early test demo: one fighter, one training area.
+A martial arts fighting game set in the Japanese Hells, played in the browser. This is a beta: a story through the first four Circles, and a training ground with every playable fighter.
 
 **Play it:** https://prenztomas.github.io/Jigoku-ascent/
 

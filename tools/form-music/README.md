@@ -1,0 +1,1 @@
+Music of the enhanced forms. `python3 build.py ../../src/view/forms/audio` writes every cue and loop (numpy and ffmpeg, about 20 s). Original, synthesised in code. `GAIN` in songs.py balances the parts. The cues are as long as `RITE` in src/engine/forms.ts and their hits fall on the hits of the scenes in src/view/forms/rite.ts.

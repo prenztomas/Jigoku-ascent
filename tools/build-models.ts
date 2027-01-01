@@ -1,6 +1,7 @@
 // Sculpts the characters from signed distance fields and writes skinned meshes the game loads.
 // Run: npm run models
 import { writeFileSync } from 'node:fs'; import { deflateSync } from 'node:zlib';
+import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import { BONES, BI, DIM as DIMS, type V3 } from '../src/view/rig';
 
 type Col = [number, number, number];
@@ -242,12 +243,26 @@ function dummy(): Group[] {
   return [body, legs, head, mask, hat, cloth];
 }
 
-function build(name: string, groups: Group[]) {
+/** a Lost Soul: only the shape of a person is left. One smooth figure, no clothes, no hair, no face, nothing to say who it was */
+function soul(): Group[] {
+  return [{ part: 0, uv: () => [1, 1], res: 0.011, lo: [-0.2, 0.0, -0.92], hi: [0.22, 1.88, 0.92], prims: [
+    ell('hips', [0, 0.98, 0], [0.074, 0.12, 0.096], 0.07), cone('spine', [0, 1.0, 0], [0, 1.2, 0], 0.088, 0.098, 0.08), ell('chest', [-0.004, 1.32, 0], [0.098, 0.16, 0.148], 0.06), cone('chest', [-0.012, 1.42, -0.16], [-0.012, 1.42, 0.16], 0.052, 0.052, 0.06),
+    cone('neck', [0, 1.46, 0], [0.02, 1.62, 0], 0.04, 0.036, 0.04), ell('head', [0.026, 1.715, 0], [0.084, 0.118, 0.074], 0.03),
+    ...mir((_s, S) => { const f = (x: number, l: number) => cone('ha' + S, along('ha' + S, 0.35, [x, 0, 0]), along('ha' + S, l, [x * 1.7, 0, 0]), 0.0125, 0.005, 0.012); return [cone('up' + S, along('up' + S, 0), along('up' + S, 1), 0.05, 0.036, 0.05), cone('fo' + S, along('fo' + S, 0), along('fo' + S, 1), 0.036, 0.023, 0.03), cone('ha' + S, along('ha' + S, 0), along('ha' + S, 0.5), 0.023, 0.027, 0.02), f(-0.026, 1.25), f(-0.009, 1.5), f(0.009, 1.52), f(0.026, 1.3),
+      cone('th' + S, along('th' + S, 0), along('th' + S, 1), 0.056, 0.044, 0.07), cone('sh' + S, along('sh' + S, 0), along('sh' + S, 1), 0.044, 0.018, 0.04)]; })], paint: () => ({ c: hex('#101114') }) }];
+}
+
+function build(name: string, groups: Group[], keep = 1) {
   const o: Out = { pos: [], nor: [], col: [], mat: [], uv: [], bi: [], bw: [], idx: [] };
   for (const g of groups) mesh(g, o);
   // soft contact shading: how much of the space just above each point is filled by other parts
   const near = (p: V3, own: number) => { let d = 0.12; for (const g of groups) { if (own > 4 && (g.part ?? 0) > 4 && g.part !== own) continue; let out = 0; for (let i = 0; i < 3; i++) out = Math.max(out, g.lo[i] - p[i], p[i] - g.hi[i]); if (out < d) d = Math.min(d, field(g, p)); } return d; };
   for (let i = 0; i < o.pos.length / 3; i++) { if (o.mat[i * 4 + 3] === 80) continue; let occ = 0; for (const [d, w] of [[0.008, 0.9], [0.02, 0.8], [0.045, 0.6], [0.09, 0.45]]) occ += w * cl((d - near([0, 1, 2].map(k => o.pos[i * 3 + k] + o.nor[i * 3 + k] * d) as V3, Math.round(o.mat[i * 4 + 3] / 40))) / d); o.mat[i * 4 + 2] = Math.round(cl(1 - occ * 0.62) * 255); }
+  if (keep < 1) for (let i = 2; i < o.mat.length; i += 4) o.mat[i] = Math.max(165, o.mat[i]); // thin cloth shades itself too much
+  if (keep < 1) { // spend triangles only where the shape turns, for figures that appear several at a time
+    const [idx] = MeshoptSimplifier.simplify(new Uint32Array(o.idx), new Float32Array(o.pos), 3, Math.floor(o.idx.length * keep / 3) * 3, 0.02), to = new Map<number, number>(), pick = (a: number[], w: number) => [...to.keys()].flatMap(i => a.slice(i * w, i * w + w));
+    o.idx = [...idx].map(i => { if (!to.has(i)) to.set(i, to.size); return to.get(i)!; }); o.pos = pick(o.pos, 3); o.nor = pick(o.nor, 3); o.col = pick(o.col, 3); o.mat = pick(o.mat, 4); o.uv = pick(o.uv, 2); o.bi = pick(o.bi, 4); o.bw = pick(o.bw, 4);
+  }
   const n = o.pos.length / 3, q = 16000;
   const parts = [new Int16Array(o.pos.map(v => Math.round(v * q))), new Int8Array(o.nor.map(v => Math.round(v * 127))), new Uint8Array(o.col), new Uint8Array(o.mat), new Uint8Array(o.uv), new Uint8Array(o.bi), new Uint8Array(o.bw), new Uint32Array(o.idx)];
   const buf = Buffer.concat(parts.map(a => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength); const pad = (4 - b.length % 4) % 4; return Buffer.concat([b, Buffer.alloc(pad)]); }));
@@ -257,4 +272,5 @@ function build(name: string, groups: Group[]) {
 // Kaouma himself is built by tools/char/char.py now; `k` rebuilds the old sculpt for comparison only
 if (process.argv[2] === 'k') build('kaouma-old', kaouma());
 if (!process.argv[2]) build('dummy', dummy());
+if (!process.argv[2] || process.argv[2] === 'soul') void MeshoptSimplifier.ready.then(() => build('soul', soul(), 0.6));
 if (!process.argv[2]) build('fist', [{ res: 0.0035, lo: [-0.08, 0.84, 0.5], hi: [0.1, 1.1, 0.76], prims: [...fist('R', 1.12), cone('foR', along('foR', 0.55), along('foR', 1), 0.045, 0.034, 0.02)], paint: () => ({ c: GREEN, e: 1 }) }]);

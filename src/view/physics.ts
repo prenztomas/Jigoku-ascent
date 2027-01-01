@@ -6,7 +6,7 @@ import { BONES, BI, DIM } from './rig';
 import type { Character } from './character';
 type Body = RAPIER.RigidBody; const V = (x: number, y: number, z: number) => ({ x, y, z });
 const G = (member: number, hits: number) => (member << 16) | hits; const WORLD = 1, PROP = 2, DOLL = 4, FIGHTER = 8;
-interface Item { b: Body; m: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; kind: string; life: number; hp: number }
+interface Item { b: Body; m: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; kind: string; life: number; hp: number; /** its speed on the last picture */ was?: { x: number; y: number; z: number } }
 const mir = (q: THREE.Quaternion, s: number) => s < 0 ? q.set(q.x, -q.y, -q.z, q.w) : q;
 
 /** a body made of joints. Follows the fighter's real position while its limbs fall where they fall */
@@ -43,10 +43,12 @@ class Ragdoll {
 
 export class Physics {
   root = new THREE.Group(); private W: RAPIER.World; private items: Item[] = []; dolls: Ragdoll[] = []; private hulls: Body[][] = []; private acc = 0; private lamps: { b: Body; g: THREE.Group; ph: number }[] = []; private t = 0; onKnock: (k: number, kind: string) => void = () => {}; private quiet = 0;
+  /** another fighter steps in: the same joints, a different body */
+  swap(i: number, c: Character) { this.dolls[i].stop(); this.dolls[i].w = 0; this.dolls[i].c = c; }
   static async load() { await RAPIER.init(); }
   constructor(cs: Character[]) {
     const W = this.W = new RAPIER.World(V(0, -9.81, 0)); W.timestep = 1 / 60; const fix = (x: number, y: number, z: number, w: number, h: number, d: number) => W.createCollider(RAPIER.ColliderDesc.cuboid(w, h, d).setTranslation(x, y, z).setFriction(0.85).setCollisionGroups(G(WORLD, 0xffff)));
-    fix(0, -0.5, 0.45, 18, 0.5, 4); for (const s of [-1, 1]) fix(s * 7.95, 2, 0, 0.3, 3, 3); fix(-1.8, 1.3, -2.75, 1.2, 1.3, 0.08); fix(5.35, 0.95, -2.35, 0.48, 0.95, 0.35); fix(1.9, 0.23, -2.3, 0.95, 0.24, 0.25); for (let i = -3; i <= 3; i++) fix(i * 3.6, 1.85, -2.55, 0.12, 1.85, 0.12); fix(0, 1, 3.4, 18, 3, 0.1);
+    fix(0, -0.5, 0.45, 18, 0.5, 4); for (const s of [-1, 1]) this.ends.push(fix(s * 7.95, 2, 0, 0.3, 3, 3)); fix(-1.8, 1.3, -2.75, 1.2, 1.3, 0.08); fix(5.35, 0.95, -2.35, 0.48, 0.95, 0.35); fix(1.9, 0.23, -2.3, 0.95, 0.24, 0.25); for (let i = -3; i <= 3; i++) fix(i * 3.6, 1.85, -2.55, 0.12, 1.85, 0.12); fix(0, 1, 3.4, 18, 3, 0.1);
     this.dolls = cs.map(c => new Ragdoll(W, c));
     for (const _ of cs) this.hulls.push([0.27, 0.12, 0.12, 0.13, 0.13].map((r, i) => { const b = W.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -9, 0)); W.createCollider((i ? RAPIER.ColliderDesc.ball(r) : RAPIER.ColliderDesc.capsule(0.55, r)).setCollisionGroups(G(FIGHTER, PROP)), b); return b; }));
     this.props();
@@ -56,6 +58,9 @@ export class Physics {
     const q = o.q ?? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.ry ?? 0), b = this.W.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setRotation(q).setLinearDamping(0.12).setAngularDamping(kind === 'daruma' ? 0.9 : 0.35)); for (const d of [c].flat()) this.W.createCollider(d.setDensity(o.mass ?? 300).setFriction(0.7).setRestitution(kind === 'can' ? 0.35 : 0.15).setCollisionGroups(G(PROP, 0xffff)), b);
     if (o.com) b.setAdditionalMassProperties(2.4, V(0, o.com, 0), V(0.01, 0.01, 0.01), { x: 0, y: 0, z: 0, w: 1 }, true); m.traverse(k => { k.castShadow = k.receiveShadow = true; }); m.position.set(x, y, z); m.quaternion.copy(q); this.root.add(m); const it: Item = { b, m, p: new THREE.Vector3(x, y, z), q, kind, life: o.life ?? Infinity, hp: 1 }; this.items.push(it); return it;
   }
+  private ends: RAPIER.Collider[] = [];
+  /** the paper walls stand, or the platform is open */
+  walled(on: boolean) { this.ends.forEach(c => c.setEnabled(on)); }
   private wood = new THREE.MeshStandardMaterial({ color: '#7a5a40', roughness: 0.9 }); private paper = new THREE.MeshStandardMaterial({ color: '#f0e2c0', emissive: '#6a5230', side: THREE.DoubleSide });
   private props() {
     const crate = this.tex(128, 128, c => { c.fillStyle = '#7d5c41'; c.fillRect(0, 0, 128, 128); for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#866447' : '#71523a'; c.fillRect(8, 8 + i * 28, 112, 27); c.fillStyle = '#2a1c14'; c.fillRect(8, 34 + i * 28, 112, 2); } c.fillStyle = '#5a402c'; c.fillRect(0, 0, 128, 10); c.fillRect(0, 118, 128, 10); c.fillRect(0, 0, 10, 128); c.fillRect(118, 0, 10, 128); c.fillStyle = '#1b130e'; c.font = '700 44px "Dela Gothic One",serif'; c.textAlign = 'center'; c.fillText('骨', 64, 80); }), cm = new THREE.MeshStandardMaterial({ map: crate, roughness: 0.9 });
@@ -84,7 +89,7 @@ export class Physics {
   hull(i: number, x: number, y: number, limbs: THREE.Vector3[], solid: boolean) { this.hulls[i].forEach((b, k) => { const p = !solid ? V(0, -9 - k, i * 3) : k ? V(limbs[k - 1].x, limbs[k - 1].y, limbs[k - 1].z) : V(x, y + 0.85, 0); b.setNextKinematicTranslation(p); }); }
   update(dt: number, each: () => void) {
     this.t += dt; this.acc = Math.min(this.acc + dt, 0.05); this.quiet = Math.max(0, this.quiet - dt); while (this.acc >= 1 / 60 - 1e-6) { this.acc -= 1 / 60; each(); for (const l of this.lamps) { const m = l.b.mass(); l.b.applyImpulse(V(Math.sin(this.t * 1.3 + l.ph) * m * 0.006, 0, Math.sin(this.t * 0.9 + l.ph * 2) * m * 0.004), true); } this.W.step(); }
-    for (const it of [...this.items]) { it.life -= dt; const p = it.b.translation(), q = it.b.rotation(); it.m.position.set(p.x, p.y, p.z); it.m.quaternion.set(q.x, q.y, q.z, q.w); if (it.life < 0.4 && it.kind === 'bit') it.m.scale.setScalar(Math.max(0.01, it.life / 0.4)); if (it.life <= 0) this.drop(it); else if (p.y < -3 && it.kind !== 'bit') it.b.setEnabled(false); if (this.quiet <= 0 && it.kind !== 'bit') { const v = it.b.linvel(); if (Math.hypot(v.x, v.y, v.z) > 2.6) { this.quiet = 0.12; this.onKnock(0.5, it.kind); } } }
+    for (const it of [...this.items]) { it.life -= dt; const p = it.b.translation(), q = it.b.rotation(); it.m.position.set(p.x, p.y, p.z); it.m.quaternion.set(q.x, q.y, q.z, q.w); if (it.life < 0.4 && it.kind === 'bit') it.m.scale.setScalar(Math.max(0.01, it.life / 0.4)); if (it.life <= 0) this.drop(it); else if (p.y < -3 && it.kind !== 'bit') it.b.setEnabled(false); /* it knocks when its speed jumps, so when something hits it or it lands. Never for merely moving: a crate that fell off the edge would knock forever */ if (it.kind !== 'bit') { const v = it.b.linvel(), w = it.was; if (w && it.b.isEnabled() && this.quiet <= 0 && Math.hypot(v.x - w.x, v.y - w.y, v.z - w.z) > 1.8) { this.quiet = 0.12; this.onKnock(0.5, it.kind); } it.was = { x: v.x, y: v.y, z: v.z }; } }
     for (const l of this.lamps) { const q = l.b.rotation(); l.g.quaternion.set(q.x, q.y, q.z, q.w); }
   }
 }

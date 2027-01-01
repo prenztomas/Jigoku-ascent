@@ -1,0 +1,13 @@
+// node film.cjs sheet <film> out.jpg [stills per shot]      a contact sheet
+// node film.cjs film <film> outdir [workers]                every frame as jpg, then outdir.mp4 (silent)
+const { chromium } = require('playwright'), fs = require('fs'), { execFileSync } = require('child_process');
+const [, , how, id, dest, n = how === 'sheet' ? 2 : 4, pick] = process.argv, url = process.env.URL_ ?? 'http://localhost:5311/anime.html';
+const open = async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => m.type() === 'error' && console.log(m.text().slice(0, 600))); await p.goto(url); await p.waitForFunction('window.meta', null, { timeout: 100000 }); return [b, p]; };
+const grab = (p, f, q = 0.94) => p.evaluate(async ([id, f, q]) => { await frame(id, f); return document.getElementById('o').toDataURL('image/jpeg', q); }, [id, f, q]).then(d => Buffer.from(d.split(',')[1], 'base64'));
+(async () => { const T = Date.now(), dir = how === 'sheet' ? '/tmp/an/sheet_' + id : dest; fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+  const [b0, p0] = await open(), m = await p0.evaluate(id => meta(id), id); let jobs = [], at = 0; m.shots.forEach((k, i) => { const a = []; if (how === 'sheet') { if (!pick || pick.split(',').includes(String(i))) for (let j = 0; j < +n; j++) a.push(at + Math.floor(k * (j + 0.5) / +n)); } else for (let j = 0; j < k; j++) a.push(at + j); at += k; if (a.length) jobs.push(a); });
+  if (how === 'film') { /* long shots go first */ jobs.sort((a, b) => b.length - a.length); }
+  const work = async p => { for (let j; (j = jobs.shift());) for (const f of j) fs.writeFileSync(`${dir}/${String(f).padStart(5, '0')}.jpg`, await grab(p, f)); };
+  const more = await Promise.all(Array.from({ length: how === 'sheet' ? Math.min(3, jobs.length) - 1 : +n - 1 }, open)); await Promise.all([work(p0), ...more.map(([, p]) => work(p))]); await b0.close(); for (const [b] of more) await b.close();
+  if (how === 'sheet') { const k = fs.readdirSync(dir).length, c = 3; execFileSync('ffmpeg', ['-v', 'error', '-y', '-pattern_type', 'glob', '-i', dir + '/*.jpg', '-vf', `scale=640:-1,tile=${c}x${Math.ceil(k / c)}:padding=6`, '-frames:v', '1', dest]); } else execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '24', '-i', dir + '/%05d.jpg', '-c:v', 'libx264', '-crf', '16', '-preset', 'fast', '-pix_fmt', 'yuv420p', dest + '.mp4']);
+  console.log(id, m.n, 'frames', (Date.now() - T) / 1000 | 0, 's'); })();

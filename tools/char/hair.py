@@ -5,7 +5,7 @@ C, R = np.array([.052, 1.708, 0]), np.array([.106, .090, .0785])  # the skull un
 def on(az, el, off=0.):
     """a point on the scalp. az 0 = forehead, 90 = his right side, 180 = back; el 90 = crown"""
     a, e = np.radians(az), np.radians(el); d = np.array([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)]); n = unit(d / R); return C + d * R + n * off, n
-def lock(az, el, l, w, start, end, bend=1., thick=.42, seg=8, twist=0., root=-.004):
+def lock(az, el, l, w, start, end, bend=1., thick=.42, seg=12, twist=0., root=-.004, wave=.055):
     """start, end: directions the hair leaves and finishes in; the strand turns from one to the other"""
     p, n = on(az, el, root); a, b = unit(np.array(start, float)), unit(np.array(end, float)); P, T = [p], []
     for i in range(seg):
@@ -13,10 +13,15 @@ def lock(az, el, l, w, start, end, bend=1., thick=.42, seg=8, twist=0., root=-.0
         r = (q - C) / (R + .006); k = np.linalg.norm(r)
         if k < 1: q = C + r / k * (R + .006)  # never through the skull
         P.append(q)
-    P = np.array(P); T = unit(np.gradient(P, axis=0)); V, uv, rows = [], [], seg + 1
+    P = np.array(P); t = np.linspace(0, 1, seg + 1); T = unit(np.gradient(P, axis=0)); s = unit(np.cross(T, unit(P - C))); ph = az * .13 + el * .31  # a slow bend from side to side, growing toward the tip, so no strand is a straight spike
+    P = P + (s * np.sin(t * 6.2 + ph)[:, None] + unit(P - C) * .6 * np.sin(t * 5.1 + ph * 1.7)[:, None]) * (wave * l * t ** 1.2)[:, None]
+    return strip(P, w, thick, twist)
+def strip(P, w, thick=.42, twist=0., tip=1.9, face=None):
+    """the wedge itself, laid along the points P. A higher tip keeps it full for longer and rounds the end"""
+    seg = len(P) - 1; T = unit(np.gradient(P, axis=0)); V, uv, rows = [], [], seg + 1
     for i in range(rows):
-        t = i / seg; o = unit(P[i] - C); o = unit(o - T[i] * (o @ T[i])); s = np.cross(T[i], o); ang = twist * t; s, o = s * np.cos(ang) + o * np.sin(ang), o * np.cos(ang) - s * np.sin(ang)
-        h = w * (.66 + .34 * np.sin(np.pi * min(1, t * 1.35 + .12))) * (1 - t ** 1.9) if i < seg else 0
+        t = i / seg; o = unit(P[i] - C) if face is None else unit(np.array(face, float)); o = unit(o - T[i] * (o @ T[i])); s = np.cross(T[i], o); ang = twist * t; s, o = s * np.cos(ang) + o * np.sin(ang), o * np.cos(ang) - s * np.sin(ang)
+        h = w * (.66 + .34 * np.sin(np.pi * min(1, t * 1.35 + .12))) * (1 - t ** tip) if i < seg else 0
         V += [P[i] + s * h, P[i] + o * h * thick * 1.25 + s * h * .15, P[i] - s * h, P[i] - o * h * thick * .55]; uv += [(0, t), (.35, t), (.7, t), (1, t)]
     F = []
     for i in range(seg):

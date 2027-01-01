@@ -1,0 +1,99 @@
+/* The HUD in ink. Loaded last, so it has the final word over the older sheets.
+   One stroke for health, one thin brushed ring round each painted picture, and nothing on screen that isn't needed just now. */
+:root{--pa:#f6efdc;--red:#e0322a;--shade:drop-shadow(0 0 1px #04090a) drop-shadow(0 1px 3px #04090aaa);--k:1;
+ --brush:polygon(0 55%,.8% 12%,3% 0,40% 8%,80% 0,97.5% 14%,100% 42%,98.6% 62%,99.4% 78%,96% 100%,55% 90%,15% 100%,1.2% 92%);
+ --mark:polygon(0 18%,30% 6%,70% 9%,98% 0,95% 22%,100% 30%,94% 48%,99% 62%,93% 76%,96% 96%,50% 90%,12% 100%,1.5% 88%,3% 60%);
+ --slip:polygon(0 14%,98% 0,94% 30%,100% 55%,96% 94%,3% 100%,2% 60%)}
+.k-small{--k:.86}.k-large{--k:1.16}
+
+/* ---- health: the enemy at the top, the player at the bottom */
+#hud{text-shadow:0 0 .12em #04090acc,0 0 .5em #04090a99}
+.bar.foe{top:3.6cqh;left:50%;right:auto;width:34cqw;translate:-50% 0;text-align:center}.bar.me{top:auto;bottom:8.6cqh;left:42%;width:26cqw;translate:-50% 0}
+.bar .nm{font:400 clamp(12px,2.4cqh,24px)/1 "Protest Strike",sans-serif;letter-spacing:.05em;margin-bottom:.4em;text-shadow:inherit}.bar.me .nm{font-size:clamp(11px,2cqh,20px)}#jp{display:none}
+.hp,.foe .hp{height:1.35cqh;min-height:7px;background:none;border:0;box-shadow:none;transform:none;overflow:visible;filter:var(--shade)}
+.hp::before{content:"";position:absolute;inset:0;background:linear-gradient(#f6efdc26,#f6efdc26),#04090a8c;clip-path:var(--brush)}.hp b{clip-path:var(--brush)}
+.hp .fill,.hp .lag,.foe .hp .fill,.foe .hp .lag{transform-origin:left}.bar .hp .lag{background:var(--red)}
+html .me .hp .fill{background:var(--g)}.foe .hp .fill,.boss-on .foe .hp .fill{background:var(--pa)}
+.thirds{gap:.7cqw;background:none}.thirds:not([hidden])~*,.hp:has(.thirds:not([hidden]))::before,.hp:has(.thirds:not([hidden]))>b{visibility:hidden}.third{background:none;overflow:visible}.third::before{content:"";position:absolute;inset:0;background:#04090a8c;clip-path:var(--brush)}.third.now{box-shadow:none}.third:not(.now){opacity:.72}.third b{transform-origin:left!important}.t1 b{background:#ffc43a}.t2 b{background:#f0382c}.t3 b{background:#8d78ff}
+/* guard: only once it has been touched */
+.gd,.foe .gd{width:46%;height:.55cqh;min-height:3px;margin:.7cqh 0 0;background:none;transform:none;clip-path:var(--brush);transition:opacity .3s}.foe .gd{margin:.7cqh auto 0}.gd b,.foe .gd b{transform-origin:left;background:#a6e6ff}.gd:has(b[style*="scaleX(1)"]){opacity:0}
+#meters,.thumbs #meters{left:42%;right:auto;top:auto;bottom:4.6cqh;width:26cqw;translate:-50% 0;display:flex;gap:1.1em;font-size:clamp(10px,1.65cqh,16px)}
+.mt{flex:1;gap:.5em;margin:0}.mt span{width:auto;font:400 1em/1 "Protest Strike",sans-serif;text-shadow:inherit;opacity:.9}.mt div{height:.65cqh;min-height:4px;background:linear-gradient(#f6efdc2b,#f6efdc2b),#04090a8c;box-shadow:none;transform:none;clip-path:var(--brush)}.mt b{background:#8ff0c4}.sn b{background:var(--red)}.sn i{width:1px;opacity:.6}.mt.off{display:none}.mt.full div{animation:full .5s infinite alternate}@keyframes full{to{filter:brightness(1.6)}}
+.mt.fury b{background:#ff2a3e!important}
+.free-on:not(.thumbs) .bar.me,.free-on:not(.thumbs) #meters{left:32%;width:23cqw}
+
+/* the place, only on arrival */
+.mid,.boss-on .mid{top:13cqh;background:none!important;clip-path:none;transform:translateX(-50%);padding:0;font-size:1.9em;opacity:0;pointer-events:none}.mid::after{content:"";display:block;height:.14em;margin:.18em -.6em 0;background:var(--red);clip-path:var(--brush)}.mid.here{animation:here 3.4s ease-out both}@keyframes here{0%{opacity:0;letter-spacing:.14em}14%,78%{opacity:1;letter-spacing:.02em}100%{opacity:0}}
+#data{display:none}
+:is(.boss-on,.free-on) .mid{display:none}
+/* move names and hits */
+#side,#side.right{top:27cqh}#hits{font-size:clamp(18px,3cqw,50px)}#call{font-size:clamp(12px,1.6cqw,26px)}.story-on #side:not(.right),html:not(.thumbs).story-on #side:not(.right){top:27cqh}
+#say,.boss-on #say{left:50%;top:15cqh}
+/* the keys: shown until he has used them for a while */
+#keys,.over:not(.thumbs) #wkeys{left:3cqw;bottom:4.6cqh;background:none;padding:0;transform:none;font-size:clamp(11px,1.9cqh,19px);font-family:"Protest Strike",sans-serif;transition:opacity 1s;text-shadow:0 0 .12em #04090acc,0 0 .5em #04090a99}#keys kbd,#wkeys kbd{background:#f6efdce6;color:#0a0a0c;border:0;border-radius:0;padding:.08em .4em;margin-right:.35em;text-shadow:none;font:inherit;font-size:.9em;opacity:1}.knows #keys,.knows #wkeys,.nokeys #keys,.nokeys #wkeys{opacity:0!important}
+.nokeys #skills kbd,.nokeys .freepad button::after,.nokeys .crew kbd,.nokeys .scrolls kbd{display:none!important}
+
+/* ---- the painted pictures, each in one thin brushed ring */
+#skills{--u:clamp(48px,10.2cqh,92px);--rc:#f6efdcdd;left:auto;right:3cqw;bottom:6.6cqh;gap:calc(var(--u)*.2);font-size:calc(var(--u)*.19)}
+#skills button,#skills [data-slot=S],#skills [data-slot=P]{width:var(--u);height:var(--u);margin:0}html:not(.thumbs) #skills [data-slot=S]{width:calc(var(--u)*1.26);height:calc(var(--u)*1.26)}html:not(.thumbs) #skills [data-slot=P]{width:calc(var(--u)*.76);height:calc(var(--u)*.76)}
+#skills [data-slot=G]{order:-3}#skills [data-slot=P]{order:-2}#skills [data-slot=U]{order:-1}#skills [data-slot=H]{order:0}#skills [data-slot=L]{order:1}#skills [data-slot=S]{order:2}
+#skills span{display:none}#skills kbd{left:50%;top:104%;translate:-50% 0;border:0;background:none;padding:0;opacity:1;font:400 clamp(10px,1.75cqh,17px)/1 "Protest Strike",sans-serif;text-shadow:0 0 .2em #04090a,0 0 .4em #04090a}
+#skills div,#skills [data-state=again] div{inset:5.5%;background:none;box-shadow:none;overflow:hidden;animation:none}#skills button .pull{overflow:visible!important}
+#skills button::after{content:"";position:absolute;inset:0;background:var(--rc);-webkit-mask:var(--ring) center/100% 100%;mask:var(--ring) center/100% 100%;filter:var(--shade);pointer-events:none}
+#skills [data-slot=S][data-state=ready]{--rc:#ff5a50}#skills [data-slot=S][data-state=ready] div{animation:none}#skills [data-slot=S][data-state=ready]::before{content:"";position:absolute;inset:-9%;border-radius:50%;background:radial-gradient(#e0322a00 58%,#e0322abb 63%,#e0322a00 72%);animation:rdyink 1.1s ease-in-out infinite alternate}@keyframes rdyink{from{opacity:.35}}
+#skills [data-state=wait]{--rc:#f6efdc66}#skills [data-state=wait] img{filter:grayscale(.85) brightness(.5)}#skills [data-state=wait] i{background:conic-gradient(#0000 var(--e),#04090a73 0)}#skills strong{font-family:"Protest Strike",sans-serif;font-size:2.2em;-webkit-text-stroke:.12em #050a0a}
+/* again: the ring itself runs out */
+#skills [data-state=again]{--rc:#f6efdc40}#skills [data-state=again]::before,#skills [data-slot=L][data-state=again]::before{inset:-5%;background:conic-gradient(#8dffb6 calc((1 - var(--f,0))*1turn),#0000 0);box-shadow:none;-webkit-mask:radial-gradient(#0000 64%,#000 66%);mask:radial-gradient(#0000 64%,#000 66%)}#skills [data-slot=L][data-state=again]::before{background:conic-gradient(#58d2ff calc((1 - var(--f,0))*1turn),#0000 0)}
+#skills [data-state=loaded]{--rc:#dff6ff}#skills [data-state=loaded]::before{inset:-6%;background:radial-gradient(#4fc6ff00 58%,#4fc6ffcc 64%,#4fc6ff00 73%);box-shadow:none}
+#skills [data-state=sealed]{--rc:#7a1428}#skills .down div{scale:.93}
+
+/* ---- Jump, Dash, Look and the menu: clear, one white sign */
+.freepad button,.thumbs.over #hop,.hunt .btn{background:radial-gradient(#04090a4d 52%,#04090a00 70%);box-shadow:none;border:0;border-radius:50%;font-size:0!important;-webkit-text-stroke:0;color:var(--pa);opacity:1}
+.freepad button::before,#hop::before,.hunt .btn::before{content:"";position:absolute;inset:0;background:#f6efdccc;-webkit-mask:var(--ring) center/100% 100%;mask:var(--ring) center/100% 100%;filter:none}
+.freepad button>i,#hop>i,.hunt .btn>i{position:absolute;inset:23%;background:var(--pa);-webkit-mask:var(--sign,var(--jump)) center/100% 100%;mask:var(--sign,var(--jump)) center/100% 100%}.freepad .roll>i{--sign:var(--dash)}.freepad .find>i{--sign:var(--look)}.hunt .btn.s>i{--sign:var(--slide)}
+.freepad .going{background:radial-gradient(#e0322a8c 50%,#e0322a00 71%);box-shadow:none}.freepad .going::before{background:#ff5a50}
+.freepad button::after,.freepad .hop::after,.freepad .roll::after,.freepad .find::after{top:104%!important;font:400 clamp(10px,1.75cqh,17px)/1 "Protest Strike",sans-serif!important;-webkit-text-stroke:0!important;text-shadow:0 0 .2em #04090a,0 0 .4em #04090a;text-align:center}
+html:not(.thumbs) .freepad{--u:clamp(48px,10.2cqh,92px)}html:not(.thumbs) .freepad button{width:calc(var(--u)*.76);height:calc(var(--u)*.76);bottom:6.6cqh;left:auto}
+html:not(.thumbs) .freepad .roll{right:calc(3cqw + var(--u)*(6.02 + var(--g1,0)))}html:not(.thumbs) .freepad .hop{right:calc(3cqw + var(--u)*(6.98 + var(--g1,0)))}html:not(.thumbs) .freepad .find{display:none}#game:has(#skills [data-slot=G]:not([hidden])) .freepad{--g1:1.2}html:not(.thumbs).free-on:has(#skills [data-slot=G]:not([hidden])) :is(.bar.me,#meters){left:26%}
+html:not(.thumbs) .freepad .dashtip{left:auto;right:calc(3cqw + var(--u)*6.02);bottom:calc(6.6cqh + var(--u)*1)}.freepad .dashtip{font-family:"Protest Strike",sans-serif;-webkit-text-stroke:0;text-shadow:0 0 .2em #04090a,0 0 .5em #04090a}
+#menuB,.thumbs #menuB{top:2.6cqh;bottom:auto;right:max(2.2cqw,var(--sr,0px));width:clamp(44px,7cqh,64px);height:clamp(44px,7cqh,64px);min-height:0;padding:0;border:0;background:none;font-size:0}#menuB kbd{display:none}#menuB::before{content:"";position:absolute;inset:20%;background:var(--pa);-webkit-mask:var(--menu) center/100% 100%;mask:var(--menu) center/100% 100%}#menuB::after{content:"";position:absolute;inset:4%;z-index:-1;background:radial-gradient(#04090a73 30%,#04090a00 70%)}#menuB:hover::before{background:var(--g)}
+.skip{border:0;background:none;font:400 1.15em/1 "Protest Strike",sans-serif;text-shadow:0 0 .2em #04090a,0 0 .6em #04090a}.skip::after{content:"";display:block;height:.14em;margin-top:.25em;background:var(--pa);clip-path:var(--brush)}
+
+/* ---- what to do now: plain words on a soft shadow, one line once it has been read */
+.teach,html:not(.thumbs) .story:not(.bout)>.teach{top:3.6cqh;left:max(3cqw,var(--sl,0px));transform:none;max-width:29cqw}
+.teach{background:linear-gradient(90deg,#04090ab8 55%,#04090a00);clip-path:none;margin-left:-1.2em;padding:.55em 2.6em .65em 1.2em;text-shadow:0 0 .2em #04090a;transition:background .4s}.teach::before{display:none}.teach .head{display:block;background:none;color:var(--pa);transform:none;padding:0 0 0 1.15em;margin:0;font-size:1.24em;position:relative;text-wrap:balance}.teach .head::before{content:"";position:absolute;left:0;top:.3em;width:.56em;height:.56em;background:var(--red);rotate:45deg}.teach .head[data-left]::after{color:#ffe08a}.teach .tip,.teach .do{font-size:1.02em}.teach .tip{margin-top:.35em}.teach .head kbd,.teach kbd{background:var(--pa);color:#0a0a0c;border:0;border-radius:0;text-shadow:none}
+.teach.read{background:linear-gradient(90deg,#04090a73 40%,#04090a00)}
+html .bout .teach,html.free-on .bout .teach,.thumbs.free-on .bout .teach,.thumbs .bride .teach,.thumbs.free-on .bride .teach{left:max(3cqw,var(--sl,0px));right:auto;top:3.6cqh;bottom:auto;transform:none;max-width:28cqw}.boss-on:has(.bout .teach:not([hidden])).free-on #side{top:40cqh}
+.boss-on #side,.boss-on #side.right{top:24cqh}
+/* the big enemies' shouts: bottom left on a computer, where nothing else is */
+html:not(.thumbs) .bout .bark,html:not(.thumbs).free-on .bout .bark{left:3cqw;right:auto;bottom:12cqh;max-width:22cqw;text-align:left}
+/* the team */
+.crew button::before{background:#04090a8c}.crew .life{height:.3em;bottom:-.5em;border:0;background:#04090a8c;clip-path:var(--brush)}.crew{top:15cqh;font-size:.92em}.crew kbd{border:0;background:none;font:400 1.1em/1 "Protest Strike",sans-serif;text-shadow:0 0 .2em #04090a}
+.thumbs .crew,.thumbs .bride .crew{left:auto;right:calc(max(2.2cqw,var(--sr,0px)) + 50px);top:3.4cqh;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:21cqw}.thumbs .crew button{width:max(44px,5.6cqw);height:36px}.thumbs .crew .on{translate:0 2px}
+.thumbs.free-on .foe,.thumbs.boss-on .foe,.thumbs.story-on .foe{width:31cqw;left:49%}
+
+/* ---- phones */
+.thumbs #skills{--u:calc(clamp(50px,17cqh,78px)*var(--k));width:calc(var(--u)*3.7);height:calc(var(--u)*2.75);right:max(2cqw,var(--sr));bottom:max(3cqh,var(--sb));font-size:calc(var(--u)*.185)}
+.thumbs #skills [data-slot=P]{width:calc(var(--u)*.84);height:calc(var(--u)*.84)}.thumbs #skills [data-slot=G]{right:calc(var(--u)*3.56);bottom:0;width:calc(var(--u)*.84);height:calc(var(--u)*.84)}
+.thumbs .freepad button{--u:calc(clamp(50px,17cqh,78px)*var(--k));width:calc(var(--u)*.84);height:calc(var(--u)*.84)}.thumbs .freepad .find{width:calc(var(--u)*.72);height:calc(var(--u)*.72);opacity:.8}
+.thumbs.over #hop{--u:calc(clamp(60px,21cqh,92px)*var(--k))}
+.thumbs .bar.me,.thumbs #meters{left:calc(44% - (var(--k) - 1)*22cqw);width:24cqw;bottom:max(7.4cqh,calc(var(--sb) + 4cqh))}.thumbs .bar.me:has(~*){bottom:calc(max(3.4cqh,var(--sb)) + 5.4cqh)}.thumbs #meters{bottom:max(3.4cqh,var(--sb));font-size:max(10px,2.6cqh)}.thumbs .bar .nm{font-size:max(12px,3.3cqh)}
+.thumbs #stick::before{border:0;background:#f6efdc99;-webkit-mask:var(--ring) center/100% 100%;mask:var(--ring) center/100% 100%;width:112px;height:112px;margin:-56px}.thumbs #stick i{background:#f6efdc80;width:42px;height:42px;margin:-21px}
+.over .teach.read,.thumbs.over .teach.read,html.over:not(.thumbs) .story:not(.bout)>.teach.read{max-width:46cqw}.aimhow{bottom:27cqh;background:none;font:400 clamp(13px,2.4cqh,24px)/1.25 "Protest Strike",sans-serif;text-shadow:0 0 .2em #04090a,0 0 .5em #04090a}
+.thumbs .teach,.thumbs .bout .teach,.thumbs.free-on .bout .teach,.thumbs .bride .teach,.thumbs.free-on .bride .teach{top:4cqh;font-size:max(12px,.86em);max-width:27cqw}.thumbs #side,.thumbs #side.right,.thumbs.boss-on #side.right,.thumbs.boss-on #side{top:25cqh}
+.thumbs #say,.thumbs.boss-on #say{top:17cqh;font-size:clamp(18px,3.1cqw,40px)}
+.thumbs .scrolls{top:30cqh}.scrolls{bottom:25cqh}
+
+/* ---- where there is nothing to fight there are no bars, and nothing at all while somebody talks */
+.over .bar.me{visibility:hidden!important}.over .crew .life,.over .crew button::before{opacity:0}.over .crew{opacity:.82}
+.story-on:has(.story:not([hidden])>.talk:not([hidden])) :is(#hud,#hud *,.sale),.story-on:has(.story:not([hidden])>.talk:not([hidden])):not(:has(.opts:not([hidden]))) .story>.purse,.boss-on:has(.bout .talk:not([hidden])) :is(#hud,#hud *,.crew,.scrolls){visibility:hidden!important}
+.story>.purse{top:12cqh;background:none;border:0;transform:none;font:400 1.25em/1 "Protest Strike",sans-serif;padding:0;text-shadow:0 0 .2em #04090a,0 0 .5em #04090a}.thumbs .story>.purse{top:18cqh}.over #way{z-index:3}
+/* the chase over the roofs */
+.hunt .purse{top:13cqh;right:max(3cqw,var(--sr,0px))}.hunt .btn{width:calc(clamp(56px,20cqh,86px)*var(--k));height:calc(clamp(56px,20cqh,86px)*var(--k))}.hunt .btn.j{right:max(3cqw,var(--sr,0px));bottom:28cqh}.hunt .btn.s{right:calc(max(3cqw,var(--sr,0px)) + 12cqw);bottom:7cqh}.hunt .btn.f{font-size:clamp(12px,3.4cqh,18px)!important;right:calc(max(3cqw,var(--sr,0px)) + 13cqw);bottom:36cqh;background:radial-gradient(#e0322aaa 52%,#e0322a00 70%)}
+@media(prefers-reduced-motion:reduce){.mid.here{animation-timing-function:step-end}#skills [data-slot=S][data-state=ready]::before{animation:none}}
+.hunt .lead{top:3.6cqh;border:0;background:#04090a8c;transform:translateX(-50%);height:1.9em;clip-path:var(--slip)}.hunt .lead i{clip-path:var(--slip)}.hunt .lead b{padding:0 1.2em}.hunt .how{white-space:normal}.hunt .how span{display:inline-block;margin:0 .8em}.thumbs .hunt .how{bottom:24cqh;font-size:1.15em;max-width:52cqw}
+/* computers: the coins get a line of their own above the portraits */body:not(.thumbs) :has(.story>.purse:not([hidden])) .crew,:not(.thumbs):has(>.story>.purse:not([hidden]))>.crew{top:19cqh}
+/* cards: who comes along, the passport, prizes, the end of a Circle. The same brushed lines as in the menus */
+.ending{background:linear-gradient(#050c0be0,#050c0bc8);text-shadow:0 0 .12em #04090acc,0 0 .5em #04090a99}.ending .box{gap:.45em;max-height:100%;padding:max(3cqh,10px) 0;box-sizing:border-box;text-align:center}.ending .tagline{color:var(--pa);opacity:.9}.ending .tagline::after{content:"";display:block;height:.14em;margin-top:.25em;background:var(--red);clip-path:var(--brush)}.ending .big{color:var(--pa);rotate:-2deg;text-shadow:.05em .06em 0 var(--red);margin:.1em 0 .2em}.ending .small{margin-bottom:.3em}
+.ending .box>button{position:relative;z-index:0;min-width:13em;border:0;background:none;color:var(--pa);font:400 1.3em/1.1 "Protest Strike","Zen Kaku Gothic New",sans-serif;text-shadow:inherit;padding:.4em 1.6em .46em}.ending .box>button::before{content:"";position:absolute;inset:0;z-index:-1;background:#f6efdc17;clip-path:var(--slip)}.ending .box>button:is(:hover,:focus-visible)::before,.ending .box:not(:has(>button:hover))>button:first-of-type:not(:disabled)::before{background:var(--jade,#37b083);clip-path:var(--mark)}.ending .box>button:is(:hover,:focus-visible),.ending .box:not(:has(>button:hover))>button:first-of-type:not(:disabled){color:#07100f;text-shadow:none;outline:none}
+.ending .picks .on .nm{text-shadow:none}.ending .stamped .big{color:#f0505c;border-color:#f0505c;text-shadow:none;rotate:-5deg;margin:.35em 0}.thumbs .ending .picks{gap:.55em}.thumbs .ending .picks button{width:min(7.4em,11.4cqw)}.ending .picks button{width:min(9em,11cqw)}.thumbs .ending .box{gap:.22em}.thumbs .ending .big{font-size:2.4em}

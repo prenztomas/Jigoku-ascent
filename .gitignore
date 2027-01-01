@@ -6,3 +6,4 @@ dist/
 tools/char/data/
 makehuman-cc0-data.tar.gz
 demo-build/
+__pycache__/

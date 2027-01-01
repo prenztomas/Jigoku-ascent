@@ -1,4 +1,5 @@
 import { cutout, type Papers } from './cutout';
+import bird from './firebird.webp';
 // Cut-ins: a diagonal slab with his eyes, and slammed lettering.
 const box = () => document.getElementById('cut')!; let id = 0;
 export function cutIn(eyes: string, a: string, b: string, pal: [string, string, string], ms: number, papers: Papers) {
@@ -7,6 +8,13 @@ export function cutIn(eyes: string, a: string, b: string, pal: [string, string, 
   for (const [t, c] of [[a, 'a'], [b, 'b']]) if (t) { const l = document.createElement('div'); l.className = `line ${c}`; cutout(l, t, papers, 2); l.style.fontSize = `${Math.min(c === 'a' ? 5 : 3.8, 74 / t.length)}cqw`; l.style.animationDuration = `${ms}ms`; el.append(l); }
   setTimeout(() => { if (me === id) { el.replaceChildren(); el.parentElement!.classList.remove('cutting'); } }, ms + 40);
 }
+/** Leto shows no face: the bird goes up across the whole screen, in front of a slab of black and orange dots */
+export function phoenix(a: string, ms: number, papers: Papers) {
+  cutIn('', a, '', ['#ff7016', '#fff6ea', ''], ms, papers); const el = box(), slab = el.firstElementChild!; slab.classList.add('ember');
+  const b = document.createElement('img'); b.className = 'phoenix'; b.src = bird; b.alt = ''; b.style.animationDuration = `${ms}ms`; slab.after(b);
+}
+/** fetched and unpacked before the first Ultimate, so the bird is never late */
+export const hatch = () => { const i = new Image(); i.src = bird; void i.decode().catch(() => {}); hatched = i; }; export let hatched: HTMLImageElement | null = null;
 /** turn a rendered close-up into a hard three-tone print */
 export function print(src: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, dark: string, mid: string, light: string) {
   const c = document.createElement('canvas'); c.width = 1280; c.height = Math.round(1280 * sh / sw); const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);

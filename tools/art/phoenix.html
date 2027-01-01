@@ -1,0 +1,62 @@
+<!doctype html><body style="margin:0;background:#888"><canvas id="c" width="1172" height="1734"></canvas><script>
+// Leto's phoenix, drawn from nothing but curves: a rising bird with a screaming head, fans of blade feathers, and tail plumes that end in burning commas.
+// First a grey painting (0 ink, 128 orange, 255 paper), then a comic print of it in three inks with a screen of dots. Our own design.
+const W=1172,H=1734,S=2,{sin,cos,PI,hypot,atan2,min,max,abs}=Math;const C=new OffscreenCanvas(W*S,H*S),g=C.getContext('2d');g.scale(S,S);g.lineJoin='round';g.lineCap='round';
+let sd=11;const R=()=>(sd=sd*16807%2147483647)/2147483647,J=(a)=>(R()-.5)*2*a;const G=v=>{v=max(0,min(255,v))|0;return`rgb(${v},${v},${v})`};
+const bez=(p,t)=>{const[a,b,c,d]=p,u=1-t;return[0,1].map(i=>u*u*u*a[i]+3*u*u*t*b[i]+3*u*t*t*c[i]+t*t*t*d[i])};const dir=(p,t)=>{const a=bez(p,max(0,t-.01)),b=bez(p,min(1,t+.01));return atan2(b[1]-a[1],b[0]-a[0])};
+/** a shape round a spine: wide(t) is half its width on each side */
+function rib(p,wl,wr,n=46){const L=[],Q=[];for(let i=0;i<=n;i++){const t=i/n,[x,y]=bez(p,t),a=dir(p,t)+PI/2;L.push([x+cos(a)*wl(t),y+sin(a)*wl(t)]);Q.push([x-cos(a)*wr(t),y-sin(a)*wr(t)]);}return[...L,...Q.reverse()];}
+const path=pts=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();};
+/** one feather: bent, sharp, with a quill, a lit edge and a dark root */
+function feather(x,y,a,len,w,bend,o={}){const e=[x+cos(a)*len,y+sin(a)*len],n=a+PI/2,p=[[x,y],[x+cos(a)*len*.3+cos(n)*bend*.5,y+sin(a)*len*.3+sin(n)*bend*.5],[x+cos(a)*len*.68+cos(n)*bend,y+sin(a)*len*.68+sin(n)*bend],e];
+ const f=t=>w*Math.pow(sin(PI*Math.pow(t,.72)),.8)*(1-.25*t)+.6;const sh=rib(p,f,t=>f(t)*.72);path(sh);const gr=g.createLinearGradient(x,y,...e),d=o.dark??.0,l=o.light??1;gr.addColorStop(0,G(20+40*d));gr.addColorStop(.3,G(70));gr.addColorStop(.62,G(128));gr.addColorStop(1,G(128+105*l));g.fillStyle=gr;g.fill();
+ g.save();path(sh);g.clip();const s=o.side??1;path(rib(p,t=>s>0?f(t)*1.05:-f(t)*.1,t=>s>0?-f(t)*(.5+.25*t):f(t)*.78));g.fillStyle=G(150+105*l);g.fill();path(rib(p,t=>s>0?-f(t)*.1:f(t)*1.05,t=>s>0?f(t)*.8:-f(t)*(.45+.4*t)));g.fillStyle=G(26);g.fill();
+ if(o.cuts!==0)for(let i=0;i<(o.cuts??3);i++){const t=.35+R()*.5,[q,r]=bez(p,t),b=dir(p,t)+(R()<.5?-1:1)*.5;g.beginPath();g.moveTo(q,r);g.lineTo(q+cos(b)*w*1.6,r+sin(b)*w*1.6);g.lineWidth=1.5+R()*2;g.strokeStyle=G(0);g.stroke();}g.restore();
+ path(sh);g.lineWidth=o.ink??4.5;g.strokeStyle=G(0);g.stroke();}
+/** a tongue of flame: a hook that curls over */
+function flame(x,y,a,len,w,curl,o={}){const q=a+curl,p=[[x,y],[x+cos(a)*len*.45,y+sin(a)*len*.45],[x+cos(a)*len*.8,y+sin(a)*len*.8],[x+cos(a)*len*.8+cos(q)*len*.42,y+sin(a)*len*.8+sin(q)*len*.42]];const f=t=>w*(1-t)**.75*(.75+.5*sin(PI*min(1,t*1.5)));const sh=rib(p,f,f);path(sh);g.lineWidth=(o.ink??4.5)*2;g.strokeStyle=G(0);g.stroke();const gr=g.createLinearGradient(x,y,...p[3]);gr.addColorStop(0,G(o.from??90));gr.addColorStop(.5,G(128));gr.addColorStop(1,G(235));g.fillStyle=gr;g.fill();path(rib(p,t=>f(t)*.3,t=>f(t)*.25));g.fillStyle=G(o.core??245);g.fill();}
+/** a wing: an arm and four rows of feathers hung on it. spread: from which direction to which the long ones point */
+function wing(arm,a0,a1,len,o={}){const s=o.side??1,rows=[[17,1,30,0,1],[15,.66,27,.05,.8],[14,.42,23,.1,.5],[13,.24,18,.15,.9]];
+ rows.forEach(([n,k,w,,li],r)=>{for(let j=0;j<n;j++){const i=o.flip?j:n-1-j,u=i/(n-1),t=.06+.94*u**(r?1:.85),[x,y]=bez(arm,t),a=a0+(a1-a0)*u**1.15+J(.03),L=len*k*(.5+.62*sin(PI*min(1,.2+.62*u)))*(1+J(.07));feather(x,y,a,L,w*(o.w??1)*(.75+.35*u),s*L*.13,{side:s,light:li,ink:r<2?5:4,cuts:r<2?4:2});}});
+ // the arm itself, in small scales, with flames off its front
+ for(let i=0;i<15;i++){const t=i/14,[x,y]=bez(arm,t),d=dir(arm,t);if(i%2===0)flame(x,y,d-s*(.75-.45*t),92+J(26)+70*t,19-5*t,s*.8,{ink:4.5});}
+ for(let r=0;r<3;r++)for(let i=25;i>=0;i--){const t=i/25,[x,y]=bez(arm,t),d=dir(arm,t),n=d+s*PI/2,k=(2-r)*17*(1-.5*t)-4;feather(x+cos(n)*k+J(4),y+sin(n)*k+J(4),d+PI+s*-(.95-.32*r),(78-15*r)*(1-.35*t),(15-2*r)*(1-.3*t),s*8,{side:-s,cuts:0,ink:3.6,light:r===2?1:.35});}
+ path(rib(arm,t=>(s>0?-2:9)*(1-.5*t),t=>(s>0?9:-2)*(1-.5*t)));}
+/** a tail plume: a long ribbon with barbs, and at its end a comma of fire with an eye */
+function plume(p,w,r,turn,o={}){const f=t=>w*(.55+.6*sin(PI*min(1,t*.9+.1)))*(1-.35*t);for(let i=0;i<22;i++){const t=.1+.85*i/22,[x,y]=bez(p,t),d=dir(p,t);for(const s of[-1,1])feather(x,y,d+s*(.55+.2*R()),(46+w*1.7)*(1-.3*t)*(1+J(.2)),9,s*8,{side:s,cuts:0,ink:3.4,light:.55});}
+ const sh=rib(p,f,f);path(sh);const a=bez(p,0),b=bez(p,1),gr=g.createLinearGradient(...a,...b);gr.addColorStop(0,G(30));gr.addColorStop(.35,G(100));gr.addColorStop(1,G(150));g.fillStyle=gr;g.fill();g.lineWidth=5;g.strokeStyle=G(0);g.stroke();path(rib(p,t=>-f(t)*.1,t=>f(t)*.62));g.fillStyle=G(250);g.fill();
+ const[x,y]=b,d=dir(p,1);for(let i=0;i<7;i++){const k=i/6-.5,q=d+k*2.5;flame(x+cos(q)*r*.2,y+sin(q)*r*.2,q,r*(2.5-2.1*abs(k)+J(.2)),r*.34,turn*(.55+J(.3)),{ink:5});}
+ const e=d+turn*.5,q=[[x-cos(d)*r*.9,y-sin(d)*r*.9],[x+cos(d)*r*.2,y+sin(d)*r*.2],[x+cos(d)*r*.9,y+sin(d)*r*.9],[x+cos(d)*r*.9+cos(e)*r*.95,y+sin(d)*r*.9+sin(e)*r*.95]],z=k=>t=>r*k*Math.pow(sin(PI*Math.pow(t,.62)),1.15)+.3;path(rib(q,z(.72),z(.72)));g.lineWidth=9;g.strokeStyle=G(0);g.stroke();g.fillStyle=G(150);g.fill();const q2=[bez(q,.14),bez(q,.3),bez(q,.5),bez(q,.72)];path(rib(q2,z(.47),z(.47)));g.fillStyle=G(255);g.fill();const q3=[bez(q,.2),bez(q,.3),bez(q,.42),bez(q,.58)];path(rib(q3,z(.34),z(.16)));g.fillStyle=G(0);g.fill();}
+function leg(x,y,a){const p=[[x,y],[x+cos(a)*50,y+sin(a)*50],[x+cos(a)*90,y+sin(a)*90+10],[x+cos(a)*135,y+sin(a)*135]],f=t=>15-5*t;for(let i=0;i<7;i++)feather(x+J(16),y+J(12),a+J(.35),92,17,J(12),{cuts:1,ink:4});path(rib(p,f,f));g.lineWidth=9;g.strokeStyle=G(0);g.stroke();g.fillStyle=G(138);g.fill();const e=p[3];for(const[q,l]of[[-.75,74],[-.2,86],[.35,76],[2.6,48]]){const b=a+q,c=[[...e],[e[0]+cos(b)*l*.5,e[1]+sin(b)*l*.5],[e[0]+cos(b)*l,e[1]+sin(b)*l],[e[0]+cos(b+.95)*l*1.15,e[1]+sin(b+.95)*l*1.15]],h=t=>(11-9*t)+(t>.5&&t<.6?3:0);path(rib(c,h,h));g.lineWidth=8;g.strokeStyle=G(0);g.stroke();g.fillStyle=G(130);g.fill();path(rib([bez(c,.55),bez(c,.7),bez(c,.85),bez(c,1)],t=>7-6*t,t=>7-6*t));g.fillStyle=G(255);g.fill();}}
+window.draw=()=>{
+ g.save();g.translate(W*.115,34);g.scale(.885,.93);
+ // behind everything: the tail, streaming down and to the left
+ plume([[660,980],[930,1120],[800,1330],[1030,1480]],21,44,1);plume([[620,980],[600,1230],[330,1130],[170,1290]],21,44,1);plume([[650,980],[840,1230],[620,1390],[800,1560]],25,50,1);plume([[630,980],[650,1290],[350,1290],[330,1540]],26,54,-1);plume([[640,980],[740,1260],[480,1340],[560,1600]],19,40,-1);
+ for(let i=0;i<13;i++){const u=i/12;feather(640,950,PI*(.24+.5*u),270+J(40)+80*sin(PI*u),30,J(30),{light:.6,cuts:4});}
+ // far wing, up and to the right, running out of the picture
+ wing([[700,800],[860,760],[800,420],[1010,190]],.44*PI,-.2*PI,560,{side:-1,flip:true});
+ // near wing, a fan thrown open to the left
+ wing([[560,800],[400,790],[460,470],[235,270]],.60*PI,1.17*PI,385,{side:1,flip:true,w:.9});
+ leg(560,1010,.68*PI);leg(672,1030,.5*PI);
+ // body and neck: one long S, scaled over with flames
+ const body=[[650,1050],[760,800],[450,690],[600,400]],bw=t=>t<.3?56+175*t:108-106*(t-.3)**.72;path(rib(body,bw,bw));g.fillStyle=G(40);g.fill();g.lineWidth=7;g.strokeStyle=G(0);g.stroke();
+ for(let i=0;i<30;i++){const t=.02+.9*i/30,[x,y]=bez(body,t),d=dir(body,t),w=bw(t),n=6;for(let k=0;k<n;k++){const v=(k/(n-1)-.5)*2*(i%2?.92:.78),q=[x+cos(d+PI/2)*w*v,y+sin(d+PI/2)*w*v];feather(q[0],q[1],d+PI+v*-.42,(66+J(10))*(1.1-.45*t),(17+J(2))*(1.1-.4*t),v*-8,{side:v>0?-1:1,cuts:0,ink:3.4,light:v<-.05?1:v<.45?.35:-.55,dark:v<0?1:0});}}
+ // ruff
+ for(let i=0;i<11;i++){const[x,y]=bez(body,.86+.02*(i%3)),q=.15*PI+i/10*.95*PI;feather(x,y-26,q,140+J(22),20,(i<5?-1:1)*16,{side:i<5?1:-1,cuts:1,ink:4});}
+ // crest: long flames blown back off the skull
+ for(const[x,y,a,l,w,c]of[[668,352,.1,190,19,-.8],[660,330,-.02,265,23,-.7],[640,312,-.13,330,26,-.6],[610,300,-.24,290,23,-.5],[580,296,-.36,190,18,-.5],[655,385,.2,135,15,-.7]])flame(x,y,a*PI,l,w,c,{ink:6});
+ // head: flat skull, hooked beak thrown open, the cheek torn into flames
+ const head=new Path2D('M694 408 C700 344 660 292 590 284 C548 280 520 288 496 306 C458 300 420 310 392 340 C380 354 374 372 374 396 C392 372 414 362 440 364 C464 366 484 374 500 386 C476 392 450 408 428 440 C424 448 428 454 436 450 C462 440 492 438 518 446 L508 474 L546 458 L548 500 L586 462 L606 506 L626 458 L662 484 L664 440 Z');g.lineWidth=13;g.strokeStyle=G(0);g.stroke(head);g.fillStyle=G(128);g.fill(head);g.save();g.clip(head);
+ g.fillStyle=G(250);g.fill(new Path2D('M496 306 C560 274 660 290 690 372 C640 322 584 308 520 322 C470 312 420 326 380 384 C378 340 430 292 496 306Z'));g.fillStyle=G(205);g.fill(new Path2D('M560 400 C600 404 640 390 690 372 L690 420 C650 420 600 424 560 400Z'));g.fillStyle=G(62);g.fill(new Path2D('M500 440 C560 440 620 430 694 400 L700 520 L500 520Z'));g.fillStyle=G(20);g.fill(new Path2D('M374 396 C390 366 420 352 450 354 C474 356 492 366 506 380 L500 392 C470 372 410 352 374 396Z'));g.restore();
+ // mouth, tongue of fire, nostril
+ g.fillStyle=G(0);g.fill(new Path2D('M436 366 C474 358 524 368 566 404 C530 404 480 400 446 430 C462 404 484 394 500 386 C480 374 460 368 436 366Z'));flame(540,402,1.02*PI,92,8,.5,{ink:0,from:160});g.fillStyle=G(0);g.fill(new Path2D('M436 334 C448 324 464 324 476 330 L462 340 Z'));
+ // a burning eye without a pupil, under a hard brow
+ g.fill(new Path2D('M506 332 C546 322 604 334 650 378 C606 380 560 374 530 358 Z'));g.fillStyle=G(255);g.fill(new Path2D('M534 346 C562 342 594 352 622 370 C590 370 556 364 534 346Z'));
+ // flames from the eye, and sparks
+ g.restore();for(let i=0;i<70;i++){const x=90+R()*1000,y=60+R()*1560,q=g.getImageData(x*S-90,y*S-120,180,180).data;let d=0;for(let k=3;k<q.length;k+=64)d|=q[k];if(!d)flame(x,y,-PI/2+J(.7),20+R()*34,6+R()*6,J(1),{ink:3});}
+};
+/** the print: three inks, a screen of dots at 30 degrees, and a cream cut-out edge round it all */
+window.print_=()=>{const I=g.getImageData(0,0,W*S,H*S),D=I.data,w=W*S,h=H*S,o=new ImageData(w,h),O=o.data,P=11.5*S,ca=cos(.52),sa=sin(.52);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(D[i+3]<128)continue;const v=D[i]/255,u=(x*ca+y*sa)/P,q=(-x*sa+y*ca)/P,du=u-Math.round(u),dq=q-Math.round(q),r=hypot(du,dq)/.707;/* under orange: black with orange dots that grow. over: orange with paper dots */let c;if(v<.5){const k=(v-.07)/.37;c=k>=1?1:k<=0?0:r<Math.sqrt(k)*.98?1:0;}else{const k=(v-.53)/.38;c=k>=1?2:k<=0?1:r<Math.sqrt(k)*.98?2:1;}const[a,b,e]=c===0?[6,6,8]:c===1?[255,112,20]:[255,247,232];O[i]=a;O[i+1]=b;O[i+2]=e;O[i+3]=255;}
+ const T=new OffscreenCanvas(w,h);T.getContext('2d').putImageData(o,0,0);const M=new OffscreenCanvas(w,h),m=M.getContext('2d');for(const[r,c]of[[17,'#fff7e8'],[7,'#060608']]){const K=new OffscreenCanvas(w,h),k=K.getContext('2d');for(let a=0;a<32;a++)k.drawImage(T,cos(a/32*2*PI)*r*S*.62,sin(a/32*2*PI)*r*S*.62);k.globalCompositeOperation='source-in';k.fillStyle=c;k.fillRect(0,0,w,h);m.drawImage(K,0,0);}m.drawImage(T,0,0);const c=document.getElementById('c').getContext('2d');c.imageSmoothingQuality='high';c.drawImage(M,0,0,W,H);};
+draw();print_();window.ready=true;
+</script>

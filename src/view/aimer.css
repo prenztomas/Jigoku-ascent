@@ -1,0 +1,9 @@
+/* the thumb's own stick, over the button that is held, and the cross that calls the skill off */
+#skills .pull{display:none}
+.thumbs #skills button .pull{position:absolute;left:50%;top:50%;width:9.4em;height:9.4em;margin:-4.7em;border-radius:50%;border:.14em solid #f1ead6bb;background:#0a141466;pointer-events:none;z-index:2;overflow:visible!important;box-shadow:none!important}
+.thumbs #skills button .pull i{position:absolute;inset:auto;left:50%;top:50%;width:3.7em;height:3.7em;margin:-1.85em;border-radius:50%;background:#f1ead6dd!important;box-shadow:0 0 0 .16em #050a0a}
+.thumbs.steering #skills button.down .pull{display:block}.thumbs.steering #skills button.down{z-index:3}.thumbs.steering .freepad button{opacity:.3}
+.aimx{position:absolute;z-index:4;right:calc(max(2cqw,var(--sr,0px)) + 21cqw);top:17cqh;width:clamp(46px,15cqh,72px);aspect-ratio:1;border-radius:50%;background:#0a1414d9;box-shadow:0 0 0 2px #050a0a,0 0 0 4px #f1ead6;pointer-events:none}.aimx[hidden],.aimhow[hidden]{display:none}
+.aimx::before,.aimx::after{content:"";position:absolute;left:24%;right:24%;top:46%;height:8%;background:#f1ead6;transform:rotate(45deg)}.aimx::after{transform:rotate(-45deg)}.aimx.over{background:#d8303f;scale:1.14}
+.aimhow{position:absolute;z-index:3;left:50%;bottom:15cqh;transform:translateX(-50%);margin:0;padding:.5em 1em;max-width:46cqw;text-align:center;background:#0a1414d9;color:#f1ead6;font:700 clamp(12px,1.35cqw,20px)/1.3 "Zen Kaku Gothic New",sans-serif;border-radius:.3em;pointer-events:none}
+.cutting :is(.aimx,.aimhow),.aiming :is(.aimx,.aimhow),.scene :is(.aimx,.aimhow),.gripped :is(.aimx,.aimhow){display:none}

@@ -1,0 +1,10 @@
+/* over-the-shoulder aiming */
+.aim{position:absolute;inset:0;z-index:4;cursor:none;touch-action:none;overflow:hidden;font-size:clamp(11px,1.6cqw,24px);animation:aimin .22s ease-out both}.aim[hidden]{display:none}@keyframes aimin{from{opacity:0}}
+.aim::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--x) var(--y),#0000 11em,#0508126b 26em)}
+.aim .ret{position:absolute;left:var(--x);top:var(--y);width:9em;height:9em;translate:-50% -50%;pointer-events:none;overflow:visible}.aim .ret circle,.aim .ret path{fill:none;stroke:#fff6df;stroke-width:3.4}.aim .ret .edge{stroke:#0a0a0c;stroke-width:8}.aim .ret .left{stroke:#ffb02e;stroke-width:6;stroke-linecap:butt}.aim .ret .dot{fill:#fff6df;stroke:#0a0a0c;stroke-width:2}
+.aim.lock .ret .in{stroke:#ff3b2f}.aim.lock .ret .dot{fill:#ff3b2f}.aim.lock .ret{scale:.86}.aim .ret{transition:scale .12s}
+.aim .spot{position:absolute;translate:-50% -50%;border-radius:50%;pointer-events:none;border:.2em solid #ffd84a;box-shadow:0 0 0 .1em #0a0a0c,0 0 1.6em #ffb02ecc,inset 0 0 1.2em #ffb02e99;animation:spot .7s ease-in-out infinite alternate}@keyframes spot{from{scale:.92;opacity:.75}to{scale:1.08}}
+.aim>.word{position:absolute;right:5cqw;top:17cqh;pointer-events:none;font-size:1.55em}.aim .how{position:absolute;left:50%;bottom:7cqh;translate:-50% 0;pointer-events:none;white-space:nowrap;font:400 1.35em/1.2 "Protest Strike",sans-serif;color:#fff6df;-webkit-text-stroke:.24em #0a0a0c;paint-order:stroke fill}
+.aim.fired .spot,.aim.fired .how{display:none}.aim.fired .ret{scale:.5;opacity:0;transition:.22s}
+.aiming :is(#skills,#skills *,#stick,#hop,#meters,#side,#menuB,.mid,#combo){visibility:hidden!important}
+@media(prefers-reduced-motion:reduce){.aim .spot{animation:none}}

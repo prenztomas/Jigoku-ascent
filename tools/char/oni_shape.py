@@ -1,0 +1,14 @@
+"""The three hellspawn guards. Which one is being built comes in as the first argument: genba, dobu or hibachi. Import this before anything reads body.SHAPE."""
+import sys, goro_shape, body, head
+P = body.P; S = body.SHAPE; WHO = next((a for a in sys.argv[1:] if a in ('genba', 'dobu', 'hibachi')), 'genba')
+# no longer quite people: a heavy ridge over the eyes, a broad flat nose, cheekbones and a jaw like a gate
+S.update({'nose/nose-scale-horiz-incr': 1., 'nose/nose-width3-incr': 1., 'nose/nose-width1-incr': .6, 'nose/nose-hump-incr': .5, 'cheek/*-cheek-bones-incr': 1., 'cheek/*-cheek-volume-decr': .8, 'chin/chin-width-incr': 1.3, 'chin/chin-prominent-incr': .9, 'chin/chin-bones-incr': 1.2, 'mouth/mouth-scale-horiz-incr': .9, 'eyebrows/eyebrows-trans-forward': 1.1, 'eyebrows/eyebrows-angle-down': .8, 'hands/*-hand-fingers-diameter-incr': 1.9})
+S.pop('nose/nose-width3-decr', None); head.K.update(jaw=.12, chin=.2, nose=0., brow=3.2, crook=0.)
+if WHO == 'genba': S.update({'stomach/stomach-pregnant-incr': 0., 'stomach/stomach-tone-incr': 1.4, 'torso/torso-vshape-incr': 1.3, 'torso/torso-muscle-pectoral-incr': 1.5, 'arms/*-upperarm-muscle-incr': 1.1, 'arms/*-upperarm-shoulder-muscle-incr': 1.6, P+'universal-male-young-maxmuscle-averageweight': .62, P+'universal-male-young-maxmuscle-maxweight': .38})
+if WHO == 'dobu': S.update({'stomach/stomach-pregnant-incr': 1.35, 'stomach/stomach-tone-incr': 0., 'torso/torso-vshape-incr': .1, 'torso/torso-scale-depth-incr': .8, 'torso/torso-scale-horiz-incr': .7, P+'universal-male-young-maxmuscle-averageweight': 0., P+'universal-male-young-maxmuscle-maxweight': 1., 'head/head-fat-incr': .7, 'neck/neck-scale-horiz-incr': 1.9})
+if WHO == 'hibachi':
+    for k in [k for k in S if '-male-' in k or '/male-' in k]: S.pop(k)
+    S.update({P+'asian-female-young': .5, P+'caucasian-female-young': .5, P+'universal-female-young-maxmuscle-averageweight': .75, P+'universal-female-young-maxmuscle-maxweight': .25, 'stomach/stomach-pregnant-incr': 0., 'stomach/stomach-tone-incr': 1.2, 'torso/torso-vshape-incr': .6, 'torso/torso-scale-horiz-incr': .3, 'torso/torso-scale-depth-incr': .2, 'torso/torso-muscle-pectoral-incr': .3, 'arms/*-upperarm-muscle-incr': 1.2, 'nose/nose-scale-horiz-incr': .5, 'nose/nose-width3-incr': .5, 'chin/chin-width-incr': .7, 'chin/chin-prominent-incr': .5, 'chin/chin-bones-incr': .5, 'neck/neck-scale-horiz-incr': 1.1, 'mouth/mouth-scale-horiz-incr': .2, 'cheek/*-cheek-volume-decr': .3, 'cheek/*-cheek-bones-incr': .5, 'eyebrows/eyebrows-trans-forward': .3})
+    S.pop('chin/chin-cleft-incr', None); head.K.update(jaw=.85, chin=.6, nose=.6, brow=1.2)
+    import numpy as np
+    for _ in range(3): v, g, *_r = body.build(); body.SCALE *= 1.6865 / v[np.unique(np.array(g['helper-l-eye'] + g['helper-r-eye']).ravel())].mean(0)[1]  # her eyes at the height the drawn faces expect

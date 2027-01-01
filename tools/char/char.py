@@ -5,10 +5,11 @@ from scipy.spatial import cKDTree
 here = os.path.dirname(os.path.abspath(__file__)); D = body.DIM; Q = np.sqrt(.5)
 NAMES = 'hips spine chest neck head upL foL haL upR foR haR thL shL ftL thR shR ftR kB1 kB2 kL1 kL2 kR1 kR2 h1 h2 h3 s1 s2'.split(); BI = {n: i for i, n in enumerate(NAMES)}
 SKIN, DARK, TROU, LINING, GREEN, WRAP, BLACK, SOLE = map(hexc, ('#e2b096', '#2a2f42', '#20222d', '#14151c', '#1f8a5a', '#d6d0c2', '#15161d', '#cfc6b2'))
+MOUTH, TEETH, LIPS = 0., 0., '#c06a58'  # how far this fighter's mouth and teeth sit from Kaouma's, and the lip tint
 one = lambda n, *bs: np.stack([sum((np.eye(len(NAMES))[BI[b]] * w for b, w in bs), 0)] * n)
 P = []
 def part(name, V, F, W, c, part, N=None, e=0., g=0., ao=1., uv=None, bake=True, xa=None, xb=None, xc=None):
-    n = len(V); full = lambda x, k=None: np.broadcast_to(np.asarray(x, float), (n,) if k is None else (n, k)).copy(); P.append(dict(name=name, V=V, F=F, N=vnorm(V, F) if N is None else N, W=W, c=full(c, 3), e=full(e), g=full(g), ao=full(ao), part=part, uv=(np.ones if part == 1 else np.zeros)((n, 2)) if uv is None else uv, bake=bake, xa=np.zeros((n, 3)) if xa is None else xa, xb=np.zeros((n, 3)) if xb is None else xb, xc=np.zeros((n, 3)) if xc is None else xc))
+    n = len(V); full = lambda x, k=None: np.broadcast_to(np.asarray(x, float), (n,) if k is None else (n, k)).copy(); P.append(dict(name=name, V=V, F=F, N=vnorm(V, F) if N is None else N, W=W, c=full(c, 3), e=full(e), g=full(g), ao=full(ao), part=part, uv=(np.ones if part == 1 else np.zeros)((n, 2)) if uv is None else uv, bake=bake, xa=np.zeros((n, 3)) if xa is None else xa, xb=np.zeros((n, 3)) if xb is None else xb, xc=np.zeros((n, 3)) if xc is None else xc, lin=lining(V) if part in (1, 4) else np.zeros(n)))
 def smooth(V, F, it, k=.5):
     A = neighbours(F, len(V)); b = np.unique(boundary(F)); V = V.copy(); o = V[b].copy()
     for _ in range(it): V += (A @ V - V) * k; V[b] = o
@@ -19,7 +20,7 @@ def flush(c, a, red):
     """hand-painted warmth where blood sits close to the skin, and tinted lips"""
     z = np.abs(a[:, 2]); f = a[:, 0] > .08; g = lambda y, zc, ry, rz: head.G(np.c_[a[:, 1], z], (y, zc), (ry, rz)) * f
     k = np.clip(.34 * g(1.660, .046, .016, .020) + .30 * g(1.643, 0, .010, .012) + .10 * g(1.575, 0, .012, .02) + .40 * S(.069, .078, z) * S(.10, .06, a[:, 0]) * (a[:, 1] > 1.63) * (a[:, 1] < 1.71), 0, .5)[:, None]; c = c * (1 - k) + red * k
-    l = np.clip(1.25 * head.G(np.c_[a[:, 1], a[:, 2]], (1.6135, 0), (.0062, .021)) * (a[:, 0] > .135), 0, .75)[:, None]; return c * (1 - l) + hexc('#c06a58') * l
+    l = np.clip(1.25 * head.G(np.c_[a[:, 1], a[:, 2]], (1.6135 + MOUTH, 0), (.0062, .021)) * (a[:, 0] > .135), 0, .75)[:, None]; return c * (1 - l) + hexc(LIPS) * l
 def skin():
     out = {}; RAGE = {'jawOpen': .70, 'mouthStretch$': .45, 'mouthUpperUp$': 1.1, 'mouthLowerDown$': .75, 'mouthFrown$': .25, 'noseSneer$': .8, 'browDown$': .8, 'cheekSquint$': .5}
     SMIRK = {'mouthSmileLeft': 1.15, 'mouthSmileRight': .12, 'mouthDimpleLeft': .7, 'cheekSquintLeft': .8, 'browOuterUpLeft': .6}; SET = {'mouthPress$': .8, 'mouthFrown$': .75, 'mouthStretch$': .35, 'noseSneer$': .35, 'browDown$': .7}
@@ -44,7 +45,7 @@ def skin():
     a0 = a  # painted colour is placed on the resting face
     # heads share clean, slightly rounded-off normals so shadows fall in simple shapes
     # the inside of the mouth: on the resting face, whatever has lips or cheek in front of it
-    cd = np.where((a0[:, 0] > .05) & (np.abs(a0[:, 2]) < .046) & (a0[:, 1] > 1.594) & (a0[:, 1] < 1.650) & (N[:, 1] > -.6))[0]; T3 = a0[F[ishead]]; T3 = T3[(T3[:, :, 1].max(1) > 1.575) & (T3[:, :, 1].min(1) < 1.66) & (T3[:, :, 0].max(1) > .05)]
+    cd = np.where((a0[:, 0] > .05) & (np.abs(a0[:, 2]) < .046) & (a0[:, 1] > 1.594 + MOUTH) & (a0[:, 1] < 1.650 + MOUTH) & (N[:, 1] > -.6))[0]; T3 = a0[F[ishead]]; T3 = T3[(T3[:, :, 1].max(1) > 1.575) & (T3[:, :, 1].min(1) < 1.66) & (T3[:, :, 0].max(1) > .05)]
     inner = np.zeros(len(a0), bool); A3, B3, C3 = T3[:, 0], T3[:, 1], T3[:, 2]; den = (B3[:, 1] - A3[:, 1]) * (C3[:, 2] - A3[:, 2]) - (C3[:, 1] - A3[:, 1]) * (B3[:, 2] - A3[:, 2]); den = np.where(np.abs(den) < 1e-12, 1e-12, den)
     for i in cd:
         y, z = a0[i, 1] - A3[:, 1], a0[i, 2] - A3[:, 2]; u = (y * (C3[:, 2] - A3[:, 2]) - (C3[:, 1] - A3[:, 1]) * z) / den; w_ = ((B3[:, 1] - A3[:, 1]) * z - y * (B3[:, 2] - A3[:, 2])) / den
@@ -61,17 +62,17 @@ def skin():
         area = np.linalg.norm(np.cross(a2[F[:, 1]] - a2[F[:, 0]], a2[F[:, 2]] - a2[F[:, 0]]), axis=1); hf = F[ishead & (area > 1e-9)]
         cc = np.repeat(SKIN[None], len(a), 0); cc = flush(cc, a0, hexc('#d9745c')); ha_, hb_ = (X('smirk', True), X('set', True)) if shut else (X('pain', False), X('grit', False)); r_ = lambda y, z: ((a2[:, 1] - 1.6865) / y) ** 2 + ((np.abs(a2[:, 2]) - .034) / z) ** 2; so = np.where((r_(.021, .031) < 1) & (a2[:, 0] > .09))[0]
         for _ in range(250): n2[so] = (A @ n2)[so]
-        n2 = unit(n2); mo = inner; cc[mo] = hexc('#2c0a10'); noink = np.where(mo | (head.G(np.c_[a0[:, 1], a0[:, 2]], (1.615, 0), (.012, .027)) * (a0[:, 0] > .13) > .35), 1., 0.)
-        hc_ = (ha_[0] * 0, ha_[1] * 0) if shut else X('grin', False); V2, F2, W2, C2, N2, XA, XB, G2, XC = compact(a2, hf, W, cc, n2, ha_[0], hb_[0], noink, hc_[0]); part('head' if shut else 'headopen', V2, F2, W2, C2, 5 if shut else 6, N=N2, g=G2, xa=XA, xb=XB, xc=XC); P[-1]['clean'] = (0 if shut else head.G(np.c_[V2[:, 1], np.abs(V2[:, 2])], (1.600, 0), (.03, .03)) * (V2[:, 0] > .06)) + head.G(np.c_[V2[:, 1], np.abs(V2[:, 2])], (1.6845, .034), (.018, .03)) * (V2[:, 0] > .09)
+        n2 = unit(n2); mo = inner; cc[mo] = hexc('#2c0a10'); noink = np.where(mo | (head.G(np.c_[a0[:, 1], a0[:, 2]], (1.615 + MOUTH, 0), (.012, .027)) * (a0[:, 0] > .13) > .35), 1., 0.)
+        hc_ = (ha_[0] * 0, ha_[1] * 0) if shut else X('grin', False); V2, F2, W2, C2, N2, XA, XB, G2, XC = compact(a2, hf, W, cc, n2, ha_[0], hb_[0], noink, hc_[0]); part('head' if shut else 'headopen', V2, F2, W2, C2, 5 if shut else 6, N=N2, g=G2, xa=XA, xb=XB, xc=XC); P[-1]['clean'] = (0 if shut else head.G(np.c_[V2[:, 1], np.abs(V2[:, 2])], (1.600 + MOUTH, 0), (.03, .03)) * (V2[:, 0] > .06)) + head.G(np.c_[V2[:, 1], np.abs(V2[:, 2])], (1.6845, .034), (.018, .03)) * (V2[:, 0] > .09)
         if not shut:
             for k, c0 in (('helper-upper-teeth', '#efe9dc'), ('helper-lower-teeth', '#e2dac9'), ('helper-tongue', '#c25a55')):
                 f = tri(g[k]); low, tg = k == 'helper-lower-teeth', k == 'helper-tongue'  # wide open, the lower teeth sit out of sight behind the lip. Clenched, they come up
-                q = v2 * [1, 1, .84 if low else 1] - [.010 if low else .004, .0145 if low else .0065 if tg else 0, 0]; up = np.c_[np.full(len(v2), .006), np.full(len(v2), .0155), v2[:, 2] * .16]; T, G, WT, XA, XB, XC = compact(q, f, W, ha_[1] + [0, .006 if low else .002 if tg else 0, 0], hb_[1] + (np.c_[np.full(len(v2), .006), np.full(len(v2), .0155), v2[:, 2] * .16] if low else 0), hc_[1] + (up if low else 0)); tc = hexc(c0)
+                q = v2 * [1, 1, .84 if low else 1] - [.010 if low else .004, (.0145 if low else .0065 if tg else 0) + TEETH, 0]; up = np.c_[np.full(len(v2), .006), np.full(len(v2), .0155), v2[:, 2] * .16]; T, G, WT, XA, XB, XC = compact(q, f, W, ha_[1] + [0, .006 if low else .002 if tg else 0, 0], hb_[1] + (np.c_[np.full(len(v2), .006), np.full(len(v2), .0155), v2[:, 2] * .16] if low else 0), hc_[1] + (up if low else 0)); tc = hexc(c0)
                 if tg: d = S(T[:, 0].max() - .004, T[:, 0].max() - .030, T[:, 0])[:, None]; tc = tc * (1 - d) + hexc('#3a0d14') * d
                 part(k, T, G, WT, tc, 6, N=unit(np.c_[np.ones(len(T)), np.full(len(T), .35), T[:, 2] * 12]), g=1., xa=XA, xb=XB, xc=XC, bake=False)
     # bandages: the limb itself, thickened, with a soft bulge at each turn
-    for tag, sel, off in (('fore', isarm & (ct > wr0) & (ct < wr1), .0042), ('shin', (cen[:, 1] > .088) & (cen[:, 1] < .195) & (np.abs(cen[:, 2]) > .02) & ~isarm & (cen[:, 0] < .055), .006)):
-        V3, F3, W3, N3 = compact(a, F[sel], W, N); V3, N3 = smooth(V3, F3, 6), None
+    for tag, sel, lim, off in (('fore', isarm, np.minimum(t - wr0, wr1 - t), .0042), ('shin', (np.abs(cen[:, 2]) > .02) & ~isarm & (cen[:, 1] < .3), np.minimum.reduce([a[:, 1] - .088, .195 - a[:, 1], .055 - a[:, 0]]), .006)):
+        V3, F3, W3, N3 = cut(a, F[sel], lim, W, N); V3, N3 = smooth(V3, F3, 6), None
         if tag == 'shin': sh = W3[:, [BI['ftL'], BI['ftR']]].copy(); W3[:, BI['shL']] += sh[:, 0]; W3[:, BI['shR']] += sh[:, 1]; W3[:, [BI['ftL'], BI['ftR']]] = 0
         n3 = vnorm(V3, F3)
         if tag == 'shin': ax = np.c_[np.zeros(len(V3)), V3[:, 1], np.sign(V3[:, 2]) * D['hipW']]; V3 = ax + (V3 - ax) * (1 - .22 * S(.135, .095, V3[:, 1]))[:, None]
@@ -148,18 +149,18 @@ def sash():
     B, G = ball(2); pin = 1 - .30 * np.exp(-(B[:, 0] / .28) ** 2) * (B[:, 2] > -.2); gr = np.abs(np.sin(np.arctan2(B[:, 1], B[:, 0]) * 2.5)); K = k + (B[:, :1] * s * .037 + B[:, 1:2] * np.array([0, 1, 0]) * .031 + B[:, 2:] * o * .021) * (pin * (.92 + .1 * gr))[:, None]; G = G if (vnorm(K, G) * (K - k)).sum() > 0 else G[:, ::-1]
     part('knot', K, G, one(len(K), ('hips', 1)), GREEN, 1, ao=.45 + .55 * S(.05, .4, gr)); b = chain('hips', 's1', 's2', 1.0, .78)
     for i, (dx, ln, ro) in enumerate(((.012, .46, .016), (-.02, .36, .004))):
-        n = 13; q = np.linspace(0, 1, n); pts = k + o * (ro + .012 * np.sin(q * 3))[:, None] + s * (dx + dx * 2.2 * q)[:, None] + np.array([0, -1, 0]) * (q * ln)[:, None] + np.array([.045, 0, .012]) * (q ** 1.2)[:, None]
-        ribbon(f'end{i}', pts, s, .016 + .028 * q ** .8, b, GREEN, wave=.007, torn=.05, seed=3 + i, out=o)
+        n = 22; q = np.linspace(0, 1, n); pts = k + s * (.020 * np.sin(q * 8.5 + i * 2) * q)[:, None] + o * (.016 * np.sin(q * 7 + i) * q)[:, None] + o * (ro + .012 * np.sin(q * 3))[:, None] + s * (dx + dx * 2.2 * q)[:, None] + np.array([0, -1, 0]) * (q * ln)[:, None] + np.array([.045, 0, .012]) * (q ** 1.2)[:, None]
+        ribbon(f'end{i}', pts, s, .016 + .028 * q ** .8, b, GREEN, seg=7, wave=.010, torn=.05, seed=3 + i, out=o)
     for i, sg in enumerate((-1, 1)):  # the two loops of the knot
         n = 9; q = np.linspace(0, np.pi, n); pts = k + s * sg * (.018 + .062 * np.sin(q))[:, None] + np.array([0, 1, 0]) * (-.016 + .020 * np.cos(q) - .018 * np.sin(q))[:, None] + o * (.012 + .010 * np.sin(q))[:, None]; ribbon(f'loop{i}', pts, o, np.full(n, .012), lambda y: one(1, ('hips', 1)), GREEN, seg=3, wave=.001, t=.004, out=(0, 1, 0))
 def tails():
     """the torn long skirts of the old coat, hanging from the sash"""
     th, R = waist(); 
     for name, a0, half, ln, bs, sd in (('back', np.pi, .72, .60, ('kB1', 'kB2'), 11), ('left', -1.62, .46, .50, ('kL1', 'kL2'), 5), ('right', 1.72, .44, .54, ('kR1', 'kR2'), 8)):
-        nu, nv = 23, 14; V, W, ao = [], [], []; f = chain('hips', *bs, 1.0, .68)
+        nu, nv = 25, 20; V, W, ao = [], [], []; f = chain('hips', *bs, 1.0, .68)
         for i in range(nu):
             u = i / (nu - 1) * 2 - 1; x = a0 + u * half; r = np.interp((x + np.pi) % (2 * np.pi) - np.pi, th, R, period=2 * np.pi); L = ln * (1 - .30 * noise(np.array([u * 4.3 + 7]), sd)[0] - .16 * noise(np.array([u * 11 + 3]), sd)[0]) 
-            for j in range(nv): t = j / (nv - 1); fo = np.cos(u * 8.5 + sd); q = r + .004 + .075 * t ** .9 + .016 * fo * t; y = 1.0 - L * t; V.append([q * np.cos(x), y, q * np.sin(x)]); W.append(f(y)[0]); ao.append(1 - .55 * S(.55, 1, -fo) * S(.1, .5, t))
+            for j in range(nv): t = j / (nv - 1); fo = np.cos(u * 8.5 + sd + 1.3 * np.sin(t * 3.4)); q = r + .004 + .075 * t ** .9 + .020 * fo * t + .020 * np.sin(t * 6.5 + u * 1.8 + sd) * t; xx = x + .055 * np.sin(t * 5.2 + sd) * t; y = 1.0 - L * t; V.append([q * np.cos(xx), y, q * np.sin(xx)]); W.append(f(y)[0]); ao.append(1 - .55 * S(.55, 1, -fo) * S(.1, .5, t))
         V = np.array(V); G = grid(nu, nv); out = V * [1, 0, 1]; G = G if (vnorm(V, G) * out).sum() > 0 else G[:, ::-1]; u3 = np.c_[np.ones(len(V)), reach(V, along(V, np.unique(boundary(G))), .04)]; V, G, W, ao, u3 = solidify(V, G, .006, np.array(W), np.array(ao), u3); c = np.repeat(DARK[None], len(V), 0); c[len(V) // 2:] = LINING; part('tail-' + name, V, G, W, c, 1, ao=ao, uv=u3)
 def shoes():
     """flat cloth-topped fighting shoes: pale sole, clear welt, tongue line over the instep"""
@@ -208,12 +209,13 @@ def bake():
                 d = D_ * np.where(D_ @ n < 0, -1, 1)[:, None]; w = np.clip(d @ n, .05, 1); O = v + n * .003; h = [T.ray_cast(mathutils.Vector(O), mathutils.Vector(x), .10)[3] for x in d]; occ = np.array([0 if q is None else 1 - (q / .10) ** .6 for q in h]); p['ao'][i] *= 1 - .85 * (occ * w).sum() / w.sum()
             if 'clean' in p: p['ao'] = np.maximum(p['ao'], np.clip(p['clean'] * 3, 0, 1))
 def write(name, path):
+    for p in P: [p.__setitem__(k, p[k] if len(p.get(k, ())) == len(p['V']) else np.zeros(len(p['V']))) for k in ('wear', 'lin', 'ply')]
     a = lambda k: np.concatenate([p[k] for p in P]); V, N, W = a('V'), unit(a('N')), a('W'); n = len(V); o, F = 0, []
     for p in P: F.append(p['F'] + o); o += len(p['V'])
     F = np.concatenate(F); bi = np.argsort(-W, 1)[:, :4]; bw = np.take_along_axis(W, bi, 1); bw /= bw.sum(1, keepdims=True); bw = np.round(bw * 255); bw[:, 0] += 255 - bw.sum(1); hairy = np.concatenate([np.full(len(p['V']), p['part'] == 2) for p in P])
     mat = np.stack([a('e') * 255, a('g') * 255, np.clip(a('ao'), 0, 1) * 255, np.concatenate([np.full(len(p['V']), p['part'] * 40) for p in P])], 1)
-    ex = lambda x: np.c_[np.clip(np.round(x / .04 * 127), -127, 127), np.zeros(n)].astype('i1')
-    out = [np.round(V * 16000).astype('<i2'), np.round(N * 127).astype('i1'), np.round(np.clip(a('c'), 0, 1) * 255).astype('u1'), np.round(mat).astype('u1'), np.round(np.clip(a('uv'), 0, 1) * 255).astype('u1'), bi.astype('u1'), bw.astype('u1'), ex(a('xa')), ex(a('xb')), ex(a('xc')), F.astype('<u4')]
+    ex = lambda x, k=None: np.c_[np.clip(np.round(x / .04 * 127), -127, 127), np.zeros(n) if k is None else np.round(np.clip(k, 0, 1) * 127)].astype('i1')  # the spare fourth byte carries how worn an edge is, and which side of the cloth it is
+    out = [np.round(V * 16000).astype('<i2'), np.round(N * 127).astype('i1'), np.round(np.clip(a('c'), 0, 1) * 255).astype('u1'), np.round(mat).astype('u1'), np.round(np.clip(a('uv'), 0, 1) * 255).astype('u1'), bi.astype('u1'), bw.astype('u1'), ex(a('xa'), a('wear') if 'wear' in P[0] else None), ex(a('xb'), a('lin') if 'lin' in P[0] else None), ex(a('xc'), a('ply') if 'ply' in P[0] else None), F.astype('<u4')]
     b = b''.join(x.tobytes() + b'\0' * (-len(x.tobytes()) % 4) for x in out); z = zlib.compress(b, 9); open(path, 'w').write(f"// Generated by tools/char/char.py\nexport default {{ n: {n}, i: {F.size}, q: 16000, e: .04, data: '{base64.b64encode(z).decode()}' }};\n"); T = {}
     for p in P: k = p['name'].split('-')[0].rstrip('01LR'); T[k] = T.get(k, 0) + len(p['F'])
     print(n, 'verts', len(F), 'tris', len(z) * 4 // 3 // 1024, 'KB', T)
@@ -225,6 +227,28 @@ def blend(path):
             g = o.vertex_groups.new(name=NAMES[j])
             for i in np.where(p['W'][:, j] > .01)[0]: g.add([int(i)], float(p['W'][i, j]), 'REPLACE')
     bpy.ops.wm.save_as_mainfile(filepath=path)
+SKIN7, HAIR7, NAVY, DEEP, JADE, CREAM, WOOD, LIP7 = map(hexc, ('#e6b498', '#20222f', '#36436b', '#1b1e2d', '#1f9a62', '#e4decf', '#7a3328', '#c4806b'))
+def seven(face, dark, lip, over=.25):
+    """skin, lips and the inside of the mouth, the same way for every fighter"""
+    for p in P:
+        c = p['c']
+        if p['part'] > 4 and not p['name'].startswith('helper'): p['c'] = np.where(((c[:, 0] - c[:, 1] > over) & (c[:, 0] > .5) & (np.abs(p['V'][:, 1] - 1.612 - MOUTH) < .026) & (np.abs(p['V'][:, 2]) < .034))[:, None], lip, face); p['c'][c[:, 0] < .5] = dark
+        elif p['part'] == 0: p['c'] = np.repeat(face[None], len(c), 0)
+        elif 'tongue' in p['name']: p['c'] = np.repeat(hexc('#b75450')[None], len(c), 0)
+def flat():
+    """seven flat colours: skin, hair, navy, near-black, jade, cream, dark wood"""
+    seven(SKIN7, hexc('#2c0a10'), LIP7); n_ = lambda c, x: np.abs(c - x).sum(1) < .05
+    for p in P:
+        c, one_ = p['c'], lambda x: np.repeat(x[None], len(p['c']), 0)
+        if p['part'] == 2: p['c'] = one_(HAIR7)
+        elif p['part'] == 3 or 'teeth' in p['name']: p['c'] = one_(CREAM)
+        elif p['part'] == 4: p['c'] = np.where((c[:, 1] > c[:, 0])[:, None], JADE, WOOD)
+        elif p['part'] == 1: p['c'] = np.where(n_(c, GREEN)[:, None], JADE, np.where(n_(c, DARK)[:, None], NAVY, np.where(n_(c, SOLE)[:, None], CREAM, DEEP)))
+def plan(name, ps):
+    mouth = lambda V, W: (V[:, 0] > .10) & (np.abs(V[:, 2]) < .034) & (V[:, 1] > 1.590 + MOUTH) & (V[:, 1] < 1.638 + MOUTH)
+    r = {'skin': .5, 'head': .5, 'headopen': .4, 'trousers': .5, 'jacket': .68, 'collar': .7, 'sash': .8, 'shoeL': .6, 'shoeR': .6, 'bead': .6, 'tail-back': .72, 'tail-left': .72, 'tail-right': .72, 'wrap-fore': .8, 'helper-tongue': .5}.get(name, 1.)
+    return r, mouth if name in ('head', 'headopen') else None, name in ('skin', 'trousers', 'jacket', 'wrap-fore', 'wrap-shin'), 40 if ps[0]['part'] == 4 else 75 if ps[0]['part'] == 1 else 180
 if __name__ == '__main__':
-    import time; t = time.time(); a, W, F = skin(); BODY = garments.drape.Body(a, F); R = clothes(a, W, F); collar(R); sash(); tails(); shoes(); beads(a, F); hairs(a, W, F); print('built', time.time() - t); bake(); undress(); print('baked', time.time() - t); write('kaouma', f'{here}/../../src/view/models/kaouma.ts'); pickle.dump(P, open('/tmp/kaouma-parts.pkl', 'wb'))
+    import clean
+    import time; t = time.time(); a, W, F = skin(); BODY = garments.drape.Body(a, F); R = clothes(a, W, F); collar(R); sash(); tails(); shoes(); beads(a, F); hairs(a, W, F); print('built', time.time() - t); bake(); undress(); print('baked', time.time() - t); flat(); clean.recipe(P, plan, [SKIN7, LIP7, hexc('#2c0a10'), hexc('#b75450'), HAIR7, NAVY, DEEP, JADE, CREAM, WOOD], ('head', 'headopen', 'skin', 'lock', 'scalp')); write('kaouma', f'{here}/../../src/view/models/kaouma.ts'); pickle.dump(P, open('/tmp/kaouma-parts.pkl', 'wb'))
     if 'blend' in sys.argv: blend(f'{here}/kaouma.blend')

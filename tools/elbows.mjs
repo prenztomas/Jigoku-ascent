@@ -1,0 +1,12 @@
+// how much each elbow really bends in the running game, in degrees, at every speed: node tools/elbows.mjs port
+import { createRequire } from 'node:module'; const { chromium } = createRequire('/opt/node22/lib/')('/opt/node-tools/node_modules/playwright');
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 160, height: 90 } }); p.on('pageerror', e => console.log('ERR', e.message));
+await p.goto(`http://localhost:${process.argv[2]}/index.html#dev`); await p.waitForFunction('window.G && !document.getElementById("go").disabled', null, { timeout: 90000 }); await p.evaluate('G.hold(true)');
+console.log(await p.evaluate(async () => { const G = window.G, R = G.roam, out = []; G.audio.play = () => {}; const run = n => { for (let i = 0; i < n; i++) { G.skip(true); G.advance(1 / 60); } }; document.getElementById('go').click(); run(10);
+  const { BI } = await import('/src/view/rig.ts'), bones = () => { const m = {}; for (const n of ['up', 'fo', 'ha']) for (const s of 'LR') { const e = G.A.bone(BI[n + s]).matrixWorld.elements; m[n + s] = [e[12], e[13], e[14]]; } return m; };
+  const bend = (m, s) => { const [a, b, c] = ['up', 'fo', 'ha'].map(n => m[n + s]), u = a.map((x, i) => b[i] - x), v = b.map((x, i) => c[i] - x), l = Math.hypot(...u) * Math.hypot(...v); return Math.acos(Math.min(1, u.reduce((t, x, i) => t + x * v[i], 0) / l)) * 57.3; };
+  const measure = tag => { const r = { L: [], R: [] }; for (let i = 0; i < 120; i++) { tag.go?.(); run(1); const m = bones(); for (const s of 'LR') r[s].push(bend(m, s)); } return ['L', 'R'].map(s => `${Math.min(...r[s]).toFixed(0)}-${Math.max(...r[s]).toFixed(0)}`).join(' '); };
+  window.SP = v => Object.defineProperty(G.input, "sprint", { get: () => v, configurable: true }); G.enter('fields'); run(200); for (let i = 0; i < 40 && !G.over; i++) { G.tale.tap?.(); run(30); }
+  for (const h of [0, 1, 2, 5, 6]) { G.use(h); let line = `hero ${h}: `; for (const [n, ay, slow, sp] of [['walk', 0.5, 0, 0], ['jog', 1, 0, 0], ['sprint', 1, 0, 1]]) { G.s.p[0].x = -2300; R.start(-23, 1, 1.6); G.input.free = true; const way = R.look; const go = () => { R.look = way; G.input.ax = 0; G.input.ay = ay; window.SP(!!sp); }; for (let i = 0; i < 70; i++) { go(); run(1); } line += `${n} ${R.speed.toFixed(1)}m/s ${measure({ go })}  `; } out.push(line); }
+  return out.join('\n'); })); await b.close();

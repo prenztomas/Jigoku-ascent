@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc -p . && vite build",
     "models": "tsx tools/build-models.ts",
-    "test": "tsx tools/test-sim.ts"
+    "test": "tsx tools/test-sim.ts && tsx tools/test-balance.mts && tsx tools/test-fist.ts check"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -15,6 +15,7 @@
     "@fontsource/anton": "^6.0.0",
     "@fontsource/dela-gothic-one": "^6.0.0",
     "@fontsource/dotgothic16": "^6.0.0",
+    "@fontsource/protest-strike": "^6.0.0",
     "@fontsource/zen-kaku-gothic-new": "^6.0.0",
     "pixelfx": "github:patch-gg/pixelfx",
     "three": "^0.188.0"

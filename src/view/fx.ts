@@ -9,6 +9,8 @@ export const PAL = {
 };
 interface Spr { fx: any; f: any; px: Uint8ClampedArray; tex: THREE.DataTexture; m: THREE.Mesh; acc: number }
 export class Fx {
+  /** the first spark's material is kept, so its shader is never rebuilt mid-fight */
+  private spare?: THREE.Material;
   root = new THREE.Group(); private live: Spr[] = []; private bits: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Vector3; w: THREE.Vector3; s: THREE.Vector3; life: number; kind: number }[] = [];
   private inst: THREE.InstancedMesh[]; rings: { m: THREE.Mesh; t: number; d: number; r: number }[] = [];
   constructor() {
@@ -25,7 +27,7 @@ export class Fx {
     fx.update((o.skip ?? 0) + 0.02); const s: Spr = { fx, f, px, tex, m, acc: 1 }; this.live.push(s); this.draw(s); return s;
   }
   private draw(s: Spr) { clearFrame(s.f); s.fx.draw(s.f); composite(s.f, s.px, null); s.tex.needsUpdate = true; }
-  private kill(s: Spr) { this.root.remove(s.m); s.tex.dispose(); s.m.geometry.dispose(); (s.m.material as THREE.Material).dispose(); this.live = this.live.filter(q => q !== s); }
+  private kill(s: Spr) { this.root.remove(s.m); s.tex.dispose(); s.m.geometry.dispose(); if (this.spare) (s.m.material as THREE.Material).dispose(); this.spare ??= s.m.material as THREE.Material; this.live = this.live.filter(q => q !== s); }
   ring(x: number, y: number, z: number, r: number, col: string, d = 0.5, flat = true) {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 56), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, y, z); if (flat) m.rotation.x = -Math.PI / 2; this.root.add(m); this.rings.push({ m, t: 0, d, r });
   }

@@ -1,23 +1,26 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Jigoku Ascent test demo</title>
-<meta name="description" content="Jigoku Ascent: a martial arts fighting game set in the Japanese Hells. Playable test demo.">
+<html lang="en"><head><meta charset="utf-8"><title>Jigoku Ascent</title>
+<meta name="description" content="Jigoku Ascent: a martial arts fighting game set in the Japanese Hells. Playable beta.">
 <link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="manifest" href="./manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Jigoku Ascent"><meta name="theme-color" content="#04090a">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="stylesheet" href="./src/style.css"></head><body>
-<div id="game"><canvas id="c" aria-label="Kaouma on the Fog Station platform"></canvas><canvas id="imp" hidden></canvas><div id="cut" aria-hidden="true"></div>
+<div id="game"><canvas id="c" aria-label="The Fog Station"></canvas><canvas id="imp" hidden></canvas><div id="cut" aria-hidden="true"></div>
+<div id="rage" aria-hidden="true"></div>
 <div id="hud" hidden>
-  <div class="bar me"><div class="nm">Kaouma <i id="jp">魁王魔</i></div><div class="hp"><b class="lag"></b><b class="fill"></b></div><div class="gd"><b></b></div></div>
+  <div class="bar me"><div class="nm"><b id="nm">Kaouma</b> <i id="jp">魁王魔</i></div><div class="hp"><b class="lag"></b><b class="fill"></b></div><div class="gd"><b></b></div></div>
   <div class="mid">Fog Station</div>
-  <div class="bar foe"><div class="nm">Straw warden</div><div class="hp"><b class="lag"></b><b class="fill"></b></div><div class="gd"><b></b></div></div>
+  <div class="bar foe"><div class="nm">Straw warden</div><div class="hp"><b class="lag"></b><b class="fill"></b><div class="thirds" id="thirds" hidden><i class="third t1"><b></b></i><i class="third t2"><b></b></i><i class="third t3"><b></b></i></div></div><div class="gd"><b></b></div></div>
   <div id="side"><div id="call"></div><div id="combo"><div id="hits"></div><span id="dmg"></span></div></div>
-  <div id="say" role="status"></div>
-  <div id="meters"><div class="mt rk"><span>Reiki</span><div><b></b></div></div><div class="mt sn"><span>Sin</span><div><b></b><i></i></div></div></div>
+  <div id="say" role="status"></div><div id="under"></div>
+  <div id="meters"><div class="mt rk"><span id="rkN">Reiki</span><div><b></b></div></div><div class="mt sn"><span>Sin</span><div><b></b><i></i></div></div></div>
   <div id="data"><p id="dmove">Move to fill Reiki</p><p id="dinfo"></p></div>
-  <div id="keys"></div><button id="menuB">Training menu <kbd>Esc</kbd></button>
-</div>
+  <div id="keys"></div>
+</div><button id="menuB">Menu <kbd>Esc</kbd></button>
+<div id="wkeys"><span><kbd>W A S D</kbd>move</span><span><kbd>Shift</kbd>sprint</span><span><kbd>Drag mouse</kbd>look around</span><span><kbd>Space</kbd>jump</span></div><div id="bark" aria-hidden="true"></div><div id="way" hidden aria-hidden="true"><i></i><b></b></div><div id="wipe" aria-hidden="true"></div>
 <div id="stick" hidden aria-label="Move: slide left or right, up to jump, down to sidestep"><i></i></div>
+<button id="hop" type="button" aria-label="Jump">Jump</button>
 <div id="skills" hidden></div>
-<section id="title"><div><p class="tag">Test demo</p><h1>地獄<span>Jigoku Ascent</span></h1><p class="sub">Kaouma, the Kaimaren’s Fist, at the Fog Station</p><button id="go" disabled>Loading…</button> <button class="full" hidden>Full screen</button><p class="small" id="hint">Play with a keyboard, a gamepad or your thumbs. Turn your sound on.</p></div></section>
-<section id="menu" hidden><div class="card"><header><h2>Training menu</h2><span><button class="full" hidden>Full screen</button> <button id="close">Back to the fight <kbd>Esc</kbd></button></span></header><div class="cols"><div id="kit"></div><div id="opts"></div></div></div></section>
+<section id="title"></section><section id="menu" hidden></section>
+<div id="doors" hidden><!-- what the tests press; the menus in src/ui/menu.ts do the same things --><p id="sub"></p><p id="pick"></p><button id="tale" disabled>Loading…</button><button id="boss" disabled></button><button id="bride" disabled></button><button id="go" disabled>Loading…</button></div>
 </div><script type="module" src="./src/main.ts"></script></body></html>

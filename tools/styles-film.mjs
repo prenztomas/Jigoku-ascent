@@ -1,0 +1,13 @@
+// every fighter walking, running and sprinting, one folder of frames each: node tools/styles-film.mjs port heroes outdir framesPerSpeed
+import { createRequire } from 'node:module'; import fs from 'node:fs'; const { chromium } = createRequire('/opt/node22/lib/')('/opt/node-tools/node_modules/playwright');
+const [,, port, heroes, out, n] = process.argv;
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 760, height: 640 } }); p.on('pageerror', e => console.log('ERR', e.message));
+await p.goto(`http://localhost:${port}/index.html#dev`); await p.waitForFunction('window.G && !document.getElementById("go").disabled', null, { timeout: 90000 }); await p.evaluate('G.hold(true)');
+await p.evaluate(() => { const G = window.G, R = G.roam; G.audio.play = () => {}; window.run = n => { for (let i = 0; i < n; i++) { G.skip(true); G.advance(1 / 60); } }; document.getElementById('go').click(); run(10); window.SP = false; Object.defineProperty(G.input, 'sprint', { get: () => SP, configurable: true });
+  G.enter('fields'); run(200); for (let i = 0; i < 40 && !G.over; i++) { G.tale.tap?.(); run(30); }
+  G.rig(() => { const at = G.A.group.position, x = at.x, y = R.y ?? 0, z = at.z, c = G.cam, f = [Math.cos(way), -Math.sin(way)], q = [Math.sin(way), Math.cos(way)]; c.position.set(x + f[0] * 2.3 + q[0] * 3.1, y + 1.2, z + f[1] * 2.3 + q[1] * 3.1); c.fov = 31; c.lookAt(x, y + 0.93, z); c.updateProjectionMatrix(); c.updateMatrixWorld(); });
+  window.go = () => { R.look = way; G.input.ax = 0; G.input.ay = MODE ? 1 : 0.5; }; window.begin = (h, m) => { window.MODE = m; SP = m === 2; if (h !== undefined) G.use(h); G.s.p[0].x = -2300; R.start(-23, 1, 1.6); G.input.free = true; window.way = R.look; for (let i = 0; i < 60; i++) { go(); run(1); } }; });
+for (const h of heroes.split(',').map(Number)) { const d = `${out}/${h}`; fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); let k = 0;
+  for (const m of [0, 1, 2]) { await p.evaluate(([h, m]) => begin(h, m), [h, m]); for (let i = 0; i < +n; i++) { const u = await p.evaluate(() => { go(); run(1); go(); G.skip(false); G.advance(1 / 60); const s = document.querySelector('canvas'), c = window.cc ??= document.createElement('canvas'); c.width = 384; c.height = 640; const w = s.height * 0.6; c.getContext('2d').drawImage(s, (s.width - w) / 2, 0, w, s.height, 0, 0, 384, 640); return c.toDataURL('image/jpeg', 0.9); }); fs.writeFileSync(`${d}/${String(k++).padStart(4, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64')); } } console.log('done', h); }
+await b.close();

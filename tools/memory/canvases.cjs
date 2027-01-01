@@ -1,0 +1,6 @@
+const {chromium}=require('playwright');(async()=>{const br=await chromium.launch({args:['--mute-audio']});
+const ps=process.argv.slice(3);
+await Promise.all(ps.map(async list=>{const p=await br.newPage();await p.addInitScript(()=>{window.CV=[];const c=document.createElement.bind(document);document.createElement=(t,...a)=>{const e=c(t,...a);if(t==='canvas')CV.push(new WeakRef(e));return e};for(const n of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])WebGL2RenderingContext.prototype[n]=()=>{}});
+await p.goto(process.argv[2]+'#dev');await p.waitForFunction(()=>window.G&&!document.querySelector('#go').disabled,null,{timeout:90000});
+await p.evaluate(()=>{G.hold(true);G.tale.reel.play=(i,f)=>f()});
+for(const k of ['boot',...list.split(',')]){const r=await p.evaluate(async k=>{if(k!=='boot')document.querySelectorAll('#chapL button')[k].click();for(let i=0;i<2;i++)G.advance(1/60);await new Promise(r=>setTimeout(r,300));const l=CV.map(w=>w.deref()).filter(Boolean);return G.tale.here+' canvases made '+CV.length+' (alive '+l.length+') '+(l.reduce((a,c)=>a+c.width*c.height*4,0)/1048576|0)+'MB, 2048sq '+l.filter(c=>c.width===2048&&c.height===2048).length},k);console.log(k,r)}}));await br.close()})()

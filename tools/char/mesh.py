@@ -8,12 +8,33 @@ unit = lambda a: a / (np.linalg.norm(a, axis=-1, keepdims=True) + 1e-12)
 def compact(V, F, *extra): u, i = np.unique(F, return_inverse=True); return (V[u], i.reshape(F.shape), *[e[u] for e in extra])
 def neighbours(F, n):
     import scipy.sparse as sp; e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); A = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)).tocsr(); A = ((A + A.T) > 0).astype(float); return sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+def cut(V, F, f, *extra):
+    """keep the part of a mesh where f >= 0, cut clean through the triangles along f = 0 instead of along their edges"""
+    f = np.where(np.abs(f) < 1e-7, 1e-7, np.asarray(f, float)); A = [V, *extra]; new, G, n = {}, [], len(V); a_, b_, k_ = [], [], []
+    def at(i, j):
+        q = (min(i, j), max(i, j))
+        if q not in new: new[q] = n + len(a_); a_.append(q[0]); b_.append(q[1]); k_.append(f[q[0]] / (f[q[0]] - f[q[1]]))
+        return new[q]
+    for t in F.tolist():
+        p = [f[i] > 0 for i in t]; s = sum(p)
+        if s == 3: G.append(t)
+        elif s:
+            r = p.index(s == 1); i, j, k = t[r], t[(r + 1) % 3], t[(r + 2) % 3]
+            G += [[i, at(i, j), at(i, k)]] if s == 1 else [[j, k, at(i, k)], [j, at(i, k), at(i, j)]]
+    k = np.array(k_, float); mix = lambda x: np.concatenate([x, x[a_] * (1 - k.reshape((-1,) + (1,) * (x.ndim - 1))) + x[b_] * k.reshape((-1,) + (1,) * (x.ndim - 1))]) if len(a_) else x
+    return compact(mix(V), np.array(G), *[mix(np.asarray(x, float)) for x in extra])
 def boundary(F): d = {(a, b) for f in F.tolist() for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0]))}; return np.array([e for e in d if (e[1], e[0]) not in d]).reshape(-1, 2)
+SHEETS = []
+def lining(V):
+    """1 on the inner side of a sheet that `solidify` made, 0 everywhere else"""
+    n = len(V); q = np.zeros(n)
+    if any(k and k[0] == n and np.abs(k[1] - V[0]).sum() < .05 and np.abs(k[2] - V[-1]).sum() < .05 for k in SHEETS): q[n // 2:] = 1
+    return q
 def solidify(V, F, t, *extra):
     """gives a sheet real thickness, so its edges catch light and take a line"""
-    n = len(V); N = vnorm(V, F); b = boundary(F); t = np.asarray(t); t = t[:, None] if t.ndim else t; W = np.concatenate([V, V - N * t]); G = [F, F[:, ::-1] + n]
+    n = len(V); SHEETS.append(None); N = vnorm(V, F); b = boundary(F); t = np.asarray(t); t = t[:, None] if t.ndim else t; W = np.concatenate([V, V - N * t]); G = [F, F[:, ::-1] + n]
     if len(b): G += [np.stack([b[:, 1], b[:, 0], b[:, 0] + n], 1), np.stack([b[:, 1], b[:, 0] + n, b[:, 1] + n], 1)]
-    return (W, np.concatenate(G), *[np.concatenate([e, e]) for e in extra])
+    SHEETS[-1] = (2 * n, W[0].copy(), W[-1].copy()); return (W, np.concatenate(G), *[np.concatenate([e, e]) for e in extra])
 def grid(nu, nv, closed=False):
     F = []; m = nu if closed else nu - 1
     for i in range(m):

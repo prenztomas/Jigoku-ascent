@@ -1,0 +1,7 @@
+/* the first-person part of Agario's Ultimate. It lies under the buttons, so the Ultimate can be pressed again */
+.slash{position:absolute;inset:0;z-index:0;cursor:none;touch-action:none;overflow:hidden;font-size:clamp(11px,1.6cqw,24px)}.slash[hidden]{display:none}.slash canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.slash .left{position:absolute;left:32%;width:36%;top:14.5cqh;height:.55em;background:#ffd76a;box-shadow:0 0 0 .16em #0b1230,0 0 0 .3em #f7f3e8;transform-origin:50% 50%}
+.slash .how{position:absolute;left:50%;top:18.5cqh;translate:-50% 0;white-space:nowrap;font:400 1.05em "Dela Gothic One",sans-serif;color:#fff;-webkit-text-stroke:.28em #0b1230;paint-order:stroke fill;transition:opacity .3s}.slash .how.gone{opacity:0}
+.slash .many{position:absolute;right:6cqw;top:24cqh;font:400 2.3em "Dela Gothic One",sans-serif;color:#ffd76a;-webkit-text-stroke:.24em #0b1230;paint-order:stroke fill;rotate:-6deg;opacity:0}.slash .many.on{animation:many .7s ease-out}@keyframes many{0%{opacity:1;scale:1.7}18%{scale:1}75%{opacity:1}100%{opacity:0}}
+.slashing :is(#stick,#hop,#side,#keys,#meters,#menuB,#data,.mid,#combo,#say){visibility:hidden!important}.slashing #skills button:not([data-slot=S]),.slashing #skills button:not([data-slot=S]) *{visibility:hidden!important}
+.thumbs.slashing #skills [data-slot=S]{right:0;bottom:0}

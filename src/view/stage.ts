@@ -1,12 +1,17 @@
 // The Fog Station: a rural platform at the bottom of Hell. Everything is built and painted in code.
 import * as THREE from 'three';
-const canvas = (w: number, h: number, f: (c: CanvasRenderingContext2D) => void, rep?: [number, number], srgb = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
-let sd = 7; const R = (a = 1, b = 0) => { sd = (sd * 16807) % 2147483647; return b + (sd / 2147483647) * (a - b); };
-const noiseGL = `float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=p*2.03+17.;a*=.5;}return s;}`;
+import { FEW, uneven } from './uneven';
+import { SHADE_GL, shadeU } from './shade';
+import { wear, worn } from './grain';
+import { DEEP, page, RELIEF } from './surface'; // LIFE
+export const canvas = (w: number, h: number, f: (c: CanvasRenderingContext2D) => void, rep?: [number, number], srgb = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
+let sd = 7; export const R = (a = 1, b = 0) => { sd = (sd * 16807) % 2147483647; return b + (sd / 2147483647) * (a - b); };
+export const noiseGL = `float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=p*2.03+17.;a*=.5;}return s;}`;
 export const FOG = '#1b3a40';
 export class Stage {
-  root = new THREE.Group(); time = { value: 0 }; mirror: THREE.WebGLRenderTarget; private mcam = new THREE.PerspectiveCamera(); private floor!: THREE.Mesh; lanterns: { g: THREE.Group; l?: THREE.PointLight; ph: number }[] = []; private train = new THREE.Group(); private trainL: THREE.PointLight; trainX = -60; private trainWait = 4;
-  walls: Record<'L' | 'R', { whole: THREE.Group; broken: THREE.Group }> = {} as any; private foggy: THREE.Mesh[] = []; private wisps!: THREE.Points; key: THREE.DirectionalLight; flashL: THREE.PointLight; reflect = true; private refU!: { tRef: { value: THREE.Texture }; uT: { value: number }; refM: { value: THREE.Matrix4 }; uOn: { value: number } };
+  /** the hills, the moon and the water */ sky = new THREE.Group(); /** the station's own things */ only = new THREE.Group(); lights: { l: THREE.PointLight; p: THREE.Vector3; c: THREE.Color; i: number; d: number }[] = []; /** the lamps flicker only while they hang in the station */ home = true;
+  root = new THREE.Group(); time = { value: 0 }; mirror: THREE.WebGLRenderTarget; private mcam = new THREE.PerspectiveCamera(); floor!: THREE.Mesh; lanterns: { g: THREE.Group; l?: THREE.PointLight; ph: number }[] = []; private train = new THREE.Group(); trainL: THREE.PointLight; trainX = -60; private trainWait = 4;
+  walls: Record<'L' | 'R', { whole: THREE.Group; broken: THREE.Group }> = {} as any; foggy: THREE.Mesh[] = []; wisps!: THREE.Points; key: THREE.DirectionalLight; flashL: THREE.PointLight; reflect = true; private refU!: { tRef: { value: THREE.Texture }; uT: { value: number }; refM: { value: THREE.Matrix4 }; uOn: { value: number } };
   constructor(public scene: THREE.Scene) {
     scene.background = new THREE.Color(FOG); scene.fog = new THREE.FogExp2(FOG, 0.034);
     this.mirror = new THREE.WebGLRenderTarget(480, 270, { type: THREE.HalfFloatType });
@@ -17,11 +22,12 @@ export class Stage {
   }
   /** called once the fonts are in, because the signs are painted with them */
   build() {
-    const scene = this.scene; this.platform(); this.beyond(); this.shelter(); this.props(); this.wall('L'); this.wall('R'); this.atmosphere(); this.makeTrain(); scene.add(this.root);
+    const scene = this.scene, all = this.root, into = (g: THREE.Group, f: () => void) => { this.root = g; f(); this.root = all; }; this.platform(); into(this.sky, () => this.beyond()); into(this.only, () => { this.shelter(); this.props(); this.wall('L'); this.wall('R'); this.makeTrain(); }); this.atmosphere(); all.add(this.sky, this.only); scene.add(all);
+    this.only.updateMatrixWorld(true); this.only.traverse(o => { if (o instanceof THREE.PointLight) this.lights.push({ l: o, p: o.position.clone(), c: o.color.clone(), i: o.intensity, d: o.distance }); }); for (const q of this.lights) all.add(q.l); // lamps are never switched off or removed, only moved: a different number of them would stall the picture
   }
-  private std(o: THREE.MeshStandardMaterialParameters) { return new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...o }); }
-  private box(w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, par: THREE.Object3D = this.root, sh = true) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = sh; b.receiveShadow = true; par.add(b); return b; }
-  private wood = canvas(128, 256, c => { c.fillStyle = '#4b3a31'; c.fillRect(0, 0, 128, 256); for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(${R() > 0.5 ? '20,12,12' : '130,100,78'},${R(0.22, 0.05)})`; c.fillRect(R(128), R(256) - 40, R(2.5, 1), R(110, 20)); } for (let i = 0; i < 4; i++) { c.strokeStyle = 'rgba(20,12,12,.5)'; c.beginPath(); c.ellipse(R(128), R(256), R(5, 2), R(12, 5), 0, 0, 7); c.stroke(); } });
+  std(o: THREE.MeshStandardMaterialParameters) { const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...o }); if (o.emissiveMap || o.transparent) return m; return o.map === this.wood ? worn(m, 'wood', 0.44) : o.metalness ? worn(m, 'metal', 0.44) : worn(m, 'stone', 0.4); }
+  box(w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, par: THREE.Object3D = this.root, sh = true) { let g: THREE.BufferGeometry = new THREE.BoxGeometry(w, h, d); if (par === this.root && Math.max(w, h, d) > 0.9 && Math.max(w, h, d) < 40) { g.translate(x, y, z); g = uneven(g); g.translate(-x, -y, -z); } const b = new THREE.Mesh(g, m); b.position.set(x, y, z); b.castShadow = sh; b.receiveShadow = true; par.add(b); return b; }
+  wood = canvas(128, 256, c => { c.fillStyle = '#4b3a31'; c.fillRect(0, 0, 128, 256); for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(${R() > 0.5 ? '20,12,12' : '130,100,78'},${R(0.22, 0.05)})`; c.fillRect(R(128), R(256) - 40, R(2.5, 1), R(110, 20)); } for (let i = 0; i < 4; i++) { c.strokeStyle = 'rgba(20,12,12,.5)'; c.beginPath(); c.ellipse(R(128), R(256), R(5, 2), R(12, 5), 0, 0, 7); c.stroke(); } });
   private platform() {
     const tile = canvas(1024, 512, c => {
       c.fillStyle = '#4d5a60'; c.fillRect(0, 0, 1024, 512);
@@ -29,15 +35,16 @@ export class Stage {
       for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(${R() > 0.5 ? '15,24,28' : '150,170,172'},.09)`; c.fillRect(R(1024), R(512), R(3, 1), R(3, 1)); }
       for (let i = 0; i < 46; i++) { c.fillStyle = 'rgba(54,86,62,.3)'; const x = R(1024), y = Math.round(R(8)) * 64; for (let k = 0; k < 14; k++) c.fillRect(x + R(40, -40), y + R(5, -5), R(6, 2), R(3, 1)); }
     }, [3, 1]);
-    const m = this.std({ map: tile, roughness: 0.7 }); const u = this.refU = { tRef: { value: this.mirror.texture }, uT: this.time, refM: { value: new THREE.Matrix4() }, uOn: { value: 1 } };
-    m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec4 vR;uniform mat4 refM;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vR=refM*vec4(vW,1.);');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;varying vec4 vR;uniform sampler2D tRef;uniform float uT,uOn;${noiseGL}`).replace('#include <opaque_fragment>', `
-        float pud=smoothstep(.47,.6,fbm(vW.xz*vec2(.55,.9)+3.1));vec2 rip=vec2(ns(vW.xz*9.+uT*.7)-.5,ns(vW.xz*9.-uT*.6+9.)-.5);
+    void tile; const m = this.std({ color: '#ffffff', roughness: 0.7 }); const worn_ = wear(); const u = this.refU = { tRef: { value: this.mirror.texture }, uT: this.time, refM: { value: new THREE.Matrix4() }, uOn: { value: 1 } };
+    m.customProgramCacheKey = () => 'platform'; m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { tWear: worn_, page, deep: DEEP }, shadeU); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vWp;varying vec4 vR;uniform mat4 refM;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvW=vWp=(modelMatrix*vec4(transformed,1.)).xyz;vR=refM*vec4(vW,1.);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;varying vec4 vR;uniform sampler2D tRef,tWear;uniform float uT,uOn;uniform highp sampler2DArray page;float relief;${noiseGL}${RELIEF}${SHADE_GL}`).replace('#include <color_fragment>', '#include <color_fragment>\n{vec2 uv=sink(page,vW.xz/3.7,5.,3.7,.08);vec4 k=texture(page,vec3(uv,5.));relief=k.a;float pa=sin(vW.x*.31+2.*sin(vW.z*.4))+sin(vW.z*.5+1.6*sin(vW.x*.21));k.rgb*=(1.+.1*pa)*(1.+.12*sin(pa*2.+vW.x)*vec3(1.,.4,-.6))*mix(.38,1.14,smoothstep(.14,.68,k.a));float ms=smoothstep(.55,1.1,sin(vW.x*.57+sin(vW.z*.9))*sin(vW.z*.6+1.)+(.45-k.a)*1.7);k.rgb=mix(k.rgb,texture(page,vec3(vW.xz*.3,12.)).rgb*vec3(.42,.8,.55),ms*.7);diffuseColor.rgb*=k.rgb*1.5*vec3(.135,.165,.185);}\ndiffuseColor.rgb*=1.+(texture2D(tWear,vW.xz*.31).r-.5)*.85+(texture2D(tWear,vW.zx*.083+.4).r-.5)*.6;\ndiffuseColor.rgb=shaded(diffuseColor.rgb,vW.xz);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal-mat3(viewMatrix)*reliefN);').replace('#include <opaque_fragment>', `
+        float pud=smoothstep(.47,.6,fbm(vW.xz*vec2(.55,.9)+3.1)+(.5-relief)*.12);vec2 rip=vec2(ns(vW.xz*9.+uT*.7)-.5,ns(vW.xz*9.-uT*.6+9.)-.5);
         vec2 suv=vR.xy/vR.w*.5+.5+rip*mix(.022,.007,pud);
         vec3 rf=texture2D(tRef,suv).rgb;float fr=pow(1.-max(0.,dot(normalize(vViewPosition),normal)),2.2);
         outgoingLight=mix(outgoingLight*mix(1.,.42,pud),rf,uOn*mix(.10+.12*fr,.42+.42*fr,pud));
         #include <opaque_fragment>`); };
-    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(36, 7.2), m); this.floor.rotation.x = -Math.PI / 2; this.floor.position.set(0, 0, 0.4); this.floor.receiveShadow = true; this.root.add(this.floor);
+    const slab = new THREE.PlaneGeometry(48, 16, FEW.on ? 1 : 120, FEW.on ? 1 : 40), uv = slab.attributes.uv; if (!FEW.on) { const p = slab.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, -0.008 - 0.008 * (Math.sin(x * 1.7 + Math.sin(y * 1.3) * 1.6) * Math.sin(y * 2.1 + x * 0.6) + 0.5 * Math.sin(x * 4.3 + y * 3.1)) ); } slab.computeVertexNormals(); } for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * 48 / 36 + 0.5, 1 - (1 - uv.getY(i)) * 16 / 7.2); // wide and deep enough that the camera never finds its edge
+    this.floor = new THREE.Mesh(slab, m); this.floor.rotation.x = -Math.PI / 2; this.floor.position.set(0, 0, 4.8); this.floor.receiveShadow = true; this.root.add(this.floor);
     const edge = this.std({ color: '#78868a' }), yel = this.std({ color: '#a5873a', roughness: 0.6 });
     this.box(36, 0.8, 0.35, 0, -0.39, -3.35, edge); for (let i = 0; i < 72; i++) this.box(0.34, 0.02, 0.2, -17.9 + i * 0.5, 0.008, -2.95, yel, this.root, false);
   }
@@ -45,13 +52,12 @@ export class Stage {
     // flooded track, far torii, hills, a moon behind the fog
     const wm = new THREE.ShaderMaterial({ uniforms: { t: this.time, fog: { value: new THREE.Color(FOG) } }, vertexShader: 'varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}', fragmentShader: `varying vec3 w;uniform float t;uniform vec3 fog;${noiseGL}void main(){float n=ns(vec2(w.x*1.2+t*.2,w.z*5.-t*.15))*.6+ns(vec2(w.x*3.-t*.3,w.z*11.))*.4;float moon=exp(-pow((w.x-5.5)*.42,2.))*smoothstep(.52,.75,n);vec3 c=mix(vec3(.004,.02,.028),vec3(.03,.10,.115),n);c+=vec3(.75,.85,.7)*moon*.8;float warm=exp(-pow(fract(w.x/3.6+.5)-.5,2.)*60.)*smoothstep(-8.,-3.6,w.z)*smoothstep(.45,.7,n);c+=vec3(1.,.36,.1)*warm*.35;float d=length(cameraPosition-w);c=mix(fog*fog*1.6,c,exp(-d*d*.0016));gl_FragColor=vec4(c,1.);}` });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), wm); water.rotation.x = -Math.PI / 2; water.position.set(0, -0.75, -23.4); this.root.add(water);
-    const rail = this.std({ color: '#6b5750', metalness: 0.6, roughness: 0.45 }); this.box(60, 0.08, 0.07, 0, -0.66, -5, rail, this.root, false); this.box(60, 0.08, 0.07, 0, -0.66, -6.3, rail, this.root, false);
     const red = this.std({ color: '#9b2d26', roughness: 0.7 }), blk = this.std({ color: '#1c1a20' });
     const torii = (x: number, z: number, s: number) => { const g = new THREE.Group(); for (const k of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 4.2, 10), red); c.position.set(k * 1.6, 1.4, 0); g.add(c); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.6, 10), blk); b.position.set(k * 1.63, -0.4, 0); g.add(b); } this.box(4.1, 0.2, 0.22, 0, 2.75, 0, red, g); this.box(0.24, 0.62, 0.16, 0, 3.12, 0, red, g); const sh = new THREE.Shape(); sh.moveTo(-2.7, 0.24); sh.quadraticCurveTo(0, -0.12, 2.7, 0.24); sh.lineTo(2.85, 0.56); sh.quadraticCurveTo(0, 0.2, -2.85, 0.56); const top = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.42, bevelEnabled: false }), red); top.position.set(0, 3.3, -0.2); g.add(top); const cap = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false }), blk); cap.position.set(0, 3.55, -0.25); cap.scale.set(1.04, 0.5, 1); g.add(cap); g.position.set(x, -0.5, z); g.scale.setScalar(s); this.root.add(g); };
     torii(-5.5, -15, 1.5); torii(-7.6, -23, 1.9); torii(-10.2, -32, 2.3); torii(9, -27, 1.5);
     const moon = new THREE.Mesh(new THREE.CircleGeometry(4.2, 48), new THREE.MeshBasicMaterial({ fog: false, map: canvas(256, 256, c => { c.fillStyle = '#f3efd6'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(150,160,146,${R(0.24, 0.06)})`; c.beginPath(); c.ellipse(R(256), R(256), R(44, 8), R(34, 6), R(3), 0, 7); c.fill(); } }) })); moon.material.color.multiplyScalar(0.95); moon.position.set(10.5, 11.5, -48); this.root.add(moon);
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;void main(){float d=length(v)*2.;gl_FragColor=vec4(vec3(.5,.72,.62)*pow(max(0.,1.-d),2.6)*.55,1.);}' })); halo.position.copy(moon.position).setZ(-47); this.root.add(halo);
-    for (const [z, col, h, seed] of [[-46, '#29525a', 9, 1], [-38, '#1f444b', 6, 5], [-30, '#17353c', 3.4, 9]] as [number, string, number, number][]) { const s = new THREE.Shape(); s.moveTo(-60, -3); for (let x = -60; x <= 60; x += 1.2) s.lineTo(x, h * (0.45 + 0.35 * Math.sin(x * 0.09 + seed) + 0.2 * Math.sin(x * 0.23 + seed * 2)) + (z > -40 ? Math.abs(Math.sin(x * 2.1 + seed)) * 0.8 : 0) - 1); s.lineTo(60, -3); const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: col, fog: false })); m.position.z = z; this.root.add(m); }
+    for (const [z, col, h, seed] of [[-46, '#29525a', 9, 1], [-38, '#1f444b', 6, 5], [-30, '#17353c', 3.4, 9]] as [number, string, number, number][]) { const s = new THREE.Shape(); s.moveTo(-60, -3); for (let x = -60; x <= 60; x += 1.2) s.lineTo(x, h * (0.45 + 0.35 * Math.sin(x * 0.09 + seed) + 0.2 * Math.sin(x * 0.23 + seed * 2)) + (z > -40 ? Math.abs(Math.sin(x * 2.1 + seed)) * 0.8 : 0) - 1); s.lineTo(60, -3); const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: col, fog: false })); m.position.z = z; m.name = 'ridge'; this.root.add(m); }
   }
   private shelter() {
     const w = this.std({ map: this.wood }), dk = this.std({ map: this.wood, color: '#9a8a80' });
@@ -85,15 +91,27 @@ export class Stage {
     const x = side === 'L' ? -7.62 : 7.62, whole = new THREE.Group(), broken = new THREE.Group(), w = this.std({ map: this.wood });
     const paper = canvas(512, 512, c => { const g = c.createRadialGradient(256, 330, 30, 256, 280, 380); g.addColorStop(0, '#ffdf9e'); g.addColorStop(1, '#b9803f'); c.fillStyle = g; c.fillRect(0, 0, 512, 512); c.fillStyle = 'rgba(58,24,16,.62)'; for (const [px, s] of [[120, 1], [250, 1.15], [388, 0.9]]) { c.beginPath(); c.ellipse(px, 300 - 60 * (s - 1), 34 * s, 42 * s, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(px, 512, 78 * s, 170 * s, 0, 0, 7); c.fill(); } c.fillStyle = '#2c1d17'; for (let i = 0; i <= 4; i++) c.fillRect(i * 126, 0, 9, 512); for (let i = 0; i <= 6; i++) c.fillRect(0, i * 84, 512, 6); });
     const pm = new THREE.MeshBasicMaterial({ map: paper, side: THREE.DoubleSide }); pm.color.multiplyScalar(1.15);
-    for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.45), pm); p.rotation.y = side === 'L' ? Math.PI / 2 : -Math.PI / 2; p.position.set(x, 1.24, -2.4 + 0.75 + i * 1.5); whole.add(p); this.box(0.09, 2.5, 0.07, x, 1.25, -2.4 + i * 1.5, w, this.root); }
-    this.box(0.12, 0.14, 4.6, x, 2.55, -0.15, w); this.box(0.12, 1.0, 4.5, x, 3.1, -0.15, w); this.box(0.14, 3.6, 0.14, x, 1.8, 2.12, w);
+    for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.45), pm); p.rotation.y = side === 'L' ? Math.PI / 2 : -Math.PI / 2; p.position.set(x, 1.24, -2.4 + 0.75 + i * 1.5); whole.add(p); this.box(0.09, 2.5, 0.07, x, 1.25, -2.4 + i * 1.5, w, this.frames); }
+    this.box(0.12, 0.14, 4.6, x, 2.55, -0.15, w, this.frames); this.box(0.12, 1.0, 4.5, x, 3.1, -0.15, w, this.frames); this.box(0.14, 3.6, 0.14, x, 1.8, 2.12, w, this.frames);
     // torn frame left behind
     const inner = new THREE.Mesh(new THREE.PlaneGeometry(5, 3), new THREE.MeshBasicMaterial({ color: '#ff9a4a' })); inner.material.color.multiplyScalar(0.1); inner.rotation.y = side === 'L' ? Math.PI / 2 : -Math.PI / 2; inner.position.set(x * 1.35, 1.4, -0.2); broken.add(inner);
     for (let i = 0; i < 14; i++) { const b = this.box(0.04, R(0.7, 0.2), 0.04, x + R(0.2, -0.2), i % 2 ? R(0.5, 0.1) : R(2.45, 2.0), R(2, -2.3), w, broken); b.rotation.set(R(1, -1), 0, R(1, -1)); } broken.visible = false;
-    this.root.add(whole, broken); this.walls[side] = { whole, broken };
+    this.only.add(whole, broken); this.walls[side] = { whole, broken };
     const l = new THREE.PointLight('#ffb060', 5, 5.5, 1.5); l.position.set(x * 0.93, 1.3, 0); this.root.add(l);
+    this.only.add(this.frames);
   }
-  setWall(side: 'L' | 'R', ok: boolean) { const w = this.walls[side]; w.whole.visible = ok; w.broken.visible = !ok; }
+  /** the story uses the whole platform: the paper walls at both ends of the ring go away, and the far ends get something to look at */
+  private frames = new THREE.Group(); far = new THREE.Group(); private boxed = true;
+  wide(on: boolean) { if (!this.far.children.length) this.ends(); this.boxed = !on; this.frames.visible = !on; this.far.visible = on; for (const w of Object.values(this.walls)) { w.whole.visible = !on; w.broken.visible = false; } }
+  private ends() {
+    const w = this.std({ map: this.wood }), g = this.far; this.only.add(g);
+    // the ticket gate: shut
+    const shut = canvas(256, 256, c => { c.fillStyle = '#5d6a6c'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 12) { c.fillStyle = 'rgba(10,16,20,.55)'; c.fillRect(0, y, 256, 3); c.fillStyle = 'rgba(190,210,210,.16)'; c.fillRect(0, y + 3, 256, 2); } for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(120,58,34,${R(0.3)})`; c.fillRect(R(256), R(256), R(12, 2), R(50, 6)); } c.fillStyle = '#b4372b'; c.fillRect(64, 84, 128, 74); c.fillStyle = '#f1ead6'; c.font = '52px "Dela Gothic One",serif'; c.textAlign = 'center'; c.fillText('改札', 128, 140); });
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.5), this.std({ map: shut })); door.position.set(11.3, 1.25, -2.28); door.receiveShadow = true; g.add(door); for (const x of [9.92, 12.68]) this.box(0.2, 2.9, 0.3, x, 1.45, -2.3, w, g); this.box(3.1, 0.26, 0.34, 11.3, 2.72, -2.3, w, g); 
+    // where he woke: a bench and broken boards
+    for (const x of [-9.4, 8.1]) { for (let i = 0; i < 4; i++) this.box(1.9, 0.05, 0.1, x, 0.45, -2.48 + i * 0.13, w, g); for (let i = 0; i < 3; i++) this.box(1.9, 0.09, 0.04, x, 0.62 + i * 0.15, -2.57, w, g); for (const k of [-0.8, 0.8]) this.box(0.07, 0.45, 0.45, x + k, 0.22, -2.3, w, g); }
+  }
+  setWall(side: 'L' | 'R', ok: boolean) { if (!this.boxed) return; const w = this.walls[side]; w.whole.visible = ok; w.broken.visible = !ok; }
   private makeTrain() {
     const side = canvas(1024, 256, c => { c.fillStyle = '#23151c'; c.fillRect(0, 0, 1024, 256); c.fillStyle = '#5a2230'; c.fillRect(0, 150, 1024, 60); c.fillStyle = '#c9a24a'; c.fillRect(0, 146, 1024, 4); c.fillRect(0, 210, 1024, 3); for (let i = 0; i < 8; i++) { const x = 26 + i * 126; const g = c.createLinearGradient(0, 44, 0, 136); g.addColorStop(0, '#ffe7a8'); g.addColorStop(1, '#ffab4e'); c.fillStyle = g; c.fillRect(x, 44, 92, 92); c.fillStyle = 'rgba(40,14,18,.88)'; if (i % 3 !== 1) { c.beginPath(); c.ellipse(x + 46, 92, 13, 16, 0, 0, 7); c.fill(); c.fillRect(x + 22, 108, 48, 28); } c.fillStyle = '#23151c'; c.fillRect(x + 44, 44, 4, 92); } });
     const em = canvas(1024, 256, c => { c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 256); for (let i = 0; i < 8; i++) { c.fillStyle = '#fff'; c.fillRect(26 + i * 126, 44, 92, 92); } });
@@ -106,23 +124,27 @@ export class Stage {
     const N = 90, p = new Float32Array(N * 3), s = new Float32Array(N); for (let i = 0; i < N; i++) { p.set([R(16, -16), R(3.6, 0.1), R(3, -12)], i * 3); s[i] = R(); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('s', new THREE.BufferAttribute(s, 1));
     this.wisps = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: this.time }, vertexShader: 'attribute float s;uniform float t;varying float a;varying float k;void main(){vec3 p=position;p.x+=sin(t*.3+s*40.)*.8;p.y+=sin(t*.45+s*70.)*.4;p.z+=cos(t*.27+s*30.)*.5;a=.5+.5*sin(t*(1.+s)+s*60.);k=step(.72,s);vec4 q=viewMatrix*modelMatrix*vec4(p,1.);gl_PointSize=clamp(22./-q.z,1.,4.)*(1.+k);gl_Position=projectionMatrix*q;}', fragmentShader: 'varying float a;varying float k;void main(){vec2 c=abs(gl_PointCoord-.5);if(c.x+c.y>.5)discard;gl_FragColor=vec4(mix(vec3(.35,1.,.72),vec3(1.,.5,.2),k)*a*1.6,1.);}' })); this.wisps.frustumCulled = false; this.root.add(this.wisps);
   }
-  update(dt: number, focusX: number) {
+  /** walking about: sheets of fog that only work from the front are put away, and the shadows follow him across the platform */
+  private onFoot = false; walk(on: boolean) { this.onFoot = on; for (const m of this.foggy) if (m.position.z > -5) m.scale.y = on ? 0 : 1; }
+  update(dt: number, focusX: number, focusZ = 0, focusY = 0) {
     if (!this.floor) return;
     this.time.value += dt; const t = this.time.value;
-    for (const l of this.lanterns) { if (l.l) l.l.intensity = 7 * (0.92 + 0.08 * Math.sin(t * 7 + l.ph * 3) * Math.sin(t * 3.1 + l.ph)); }
-    this.key.position.x = focusX - 3; this.key.target.position.set(focusX, 0, 0);
-    if (this.trainWait > 0) this.trainWait -= dt; else { this.trainX += dt * 15; if (this.trainX > 70) { this.trainX = -40; this.trainWait = 22; } } this.train.position.x = this.trainX; this.train.visible = this.trainWait <= 0; const c = this.trainX - 14; this.trainL.position.set(Math.max(-12, Math.min(12, c)), 1.6, -3.9); this.trainL.intensity = this.trainWait <= 0 && c > -34 && c < 34 ? 16 * (0.75 + 0.25 * Math.sign(Math.sin(this.trainX * 2.6))) : 0;
+    if (this.home) for (const l of this.lanterns) { if (l.l) l.l.intensity = 7 * (0.92 + 0.08 * Math.sin(t * 7 + l.ph * 3) * Math.sin(t * 3.1 + l.ph)); }
+    const kz = this.onFoot ? focusZ : 0; this.key.position.set(focusX - 3, 7 + focusY, 6.5 + kz); this.key.target.position.set(focusX, focusY, kz);
+    if (this.trainWait > 0) this.trainWait -= dt; else { this.trainX += dt * 15; if (this.trainX > 70) { this.trainX = -40; this.trainWait = this.home ? 13 : 1e9; } } this.train.position.x = this.trainX; this.train.visible = this.trainWait <= 0; const c = this.trainX - 14; this.trainL.position.set(Math.max(-12, Math.min(12, c)), 1.6, -3.9); this.trainL.intensity = this.trainWait <= 0 && c > -34 && c < 34 ? 16 * (0.75 + 0.25 * Math.sign(Math.sin(this.trainX * 2.6))) : 0;
     this.flashL.intensity *= Math.exp(-dt * 9);
   }
   /** a second camera under the floor sees what the wet stone should reflect */
+  /** sharpness of the shadows the fighters cast */
+  shadows(n: number) { const s = this.key.shadow; if (s.mapSize.x === n) return; s.mapSize.set(n, n); s.map?.dispose(); s.map = null; }
   renderMirror(gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera) {
     const u = this.refU; u.uOn.value = this.reflect ? 1 : 0; if (!this.reflect) return;
     const m = this.mcam, d = cam.getWorldDirection(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
     m.fov = cam.fov; m.aspect = cam.aspect; m.near = cam.near; m.far = cam.far; m.updateProjectionMatrix();
     m.position.set(cam.position.x, -cam.position.y, cam.position.z); m.up.set(-up.x, up.y, -up.z); m.lookAt(m.position.x + d.x, m.position.y - d.y, m.position.z + d.z); m.updateMatrixWorld();
     u.refM.value.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse);
-    const auto = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false; this.floor.visible = false; this.foggy.forEach(f => f.visible = false);
+    const auto = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false; const seen = this.floor.visible, fog = this.foggy.map(f => f.visible); this.floor.visible = false; this.foggy.forEach(f => f.visible = false);
     gl.setRenderTarget(this.mirror); gl.clear(); gl.render(this.scene, m);
-    this.foggy.forEach(f => f.visible = true); this.floor.visible = true; gl.shadowMap.autoUpdate = auto; gl.setRenderTarget(null);
+    this.foggy.forEach((f, i) => f.visible = fog[i]); this.floor.visible = seen; gl.shadowMap.autoUpdate = auto; gl.setRenderTarget(null);
   }
 }

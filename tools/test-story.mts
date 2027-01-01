@@ -1,0 +1,30 @@
+// Plays every fight of the story with simulated players, slow and quick, and says how long each takes and how often it is lost.
+const any_: unknown = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 0 : k === 'data' ? new Uint8ClampedArray(4e6) : any_, apply: () => any_, set: () => true }); Object.assign(globalThis, { document: any_ }); // C2: the scenery files paint as they load
+const { create, step, IN, mk } = await import('../src/engine/sim');
+const { Souls, Rival, dareOf } = await import('../src/story/souls');
+import type { Fight } from '../src/story/circle1';
+const { Duo } = await import('../src/engine/duo'); // C3
+const { Special } = await import('../src/engine/feast'), { SHOW, BELFRY } = await import('../src/world/mill3');
+const { PARTS: ALL, CIRCLES } = await import('../src/story/parts');
+const PARTS = ALL.filter(p => !process.env.ONLY || process.env.ONLY.split(',').some(q => p.id.startsWith(q))); // C2: ONLY=c2 tests Circle 2 alone
+let seed = 3; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647, RUNS = +(process.env.RUNS ?? 8);
+const fights: { circle: number; met?: boolean; part: string; f: Fight; allow: number; team: number[]; duel?: number; foe?: number; pace?: number; stop?: number; keen?: boolean }[] = []; let allow = process.env.ONLY ? 255 : 16, team = [0];
+for (const p of PARTS) for (const s of p.steps) { const circle = CIRCLES.findIndex(c => c.parts.includes(p)); if (s.do === 'unlock') allow = s.bits; if (s.do === 'team') team = s.who; if (s.do === 'fight') fights.push({ circle, part: p.name, f: s, allow, team }); if (s.do === 'duel') fights.push({ circle, part: p.name, f: { title: s.title, souls: [], most: 0 }, allow, team, duel: s.hp, foe: s.foe, pace: s.pace, stop: s.stop, keen: s.keen }); if (s.do === 'explore') for (const o of s.spots) if (o.souls) fights.push({ circle, met: true, part: p.name, f: { title: o.name, souls: o.souls, most: 2, calm: 90 }, allow, team }); }
+let total = 0;
+for (const [name, react, care] of [['slow beginner', 34, 0], ['average', 18, 0.5], ['masher', 5, 0]] as [string, number, number][]) for (const { circle, met, part, f, allow, team, duel, foe, pace, stop, keen } of fights) {
+  const secs: number[] = []; let lost = 0, left = 0;
+  for (let run = 0; run < RUNS; run++) {
+    const s = create(team[run % team.length] as 0 | 1 | 2); s.edge = 1240; s.open = true; s.grace = 14; for (let j = 1; j < 5; j++) s.p[j] = { ...mk(700, -1, 3), out: true, hp: 0 }; const c = new Souls(), v = new Rival(); v.keen = !!keen; c.clear(s); c.calm = f.calm ?? 110; if (!duel) c.dare = dareOf(circle, f, !!met); if (duel) { const p = mk(330, -1, (foe ?? 1) as 1); p.hp = p.max = duel; p.ucd = 1e5; p.pace = pace ?? 0.62; s.p[1] = p; s.aim = 1; }
+    const q = [...f.souls]; let duo = f.pair === undefined ? null : new Duo(s, { ...mk(0, 1, f.pair), kaimaren: f.pair === 0 }); /* C3 */ let n = 0, was = q.length, last = 0, keep = 0; const sp = f.bells || f.feast ? new Special(c, !!f.bells, () => {}) : null;
+    for (; n < 18000; n++) {
+      const out = s.p.map(() => 0); c.think(s, out, false); if (duel) out[1] = v.think(s); const me = s.p[0], o = s.p[s.aim], live = !o.out && o.hp > 0, d = Math.abs(o.x - me.x), dir = o.x > me.x ? IN.R : IN.L; let b = 0; /* the miller is up there: to the next bell */ if (f.bells && live && c.kind(s.aim) === 'miller' && !c.grounded(s.aim)) { const x = BELFRY.bells.filter((_, i) => SHOW.ring[i] <= 0).sort((p, q) => Math.abs(p - me.x) - Math.abs(q - me.x))[0]; if (x !== undefined) { if (Math.abs(x - me.x) > 60) b = x > me.x ? IN.R : IN.L; else if (n - last >= react) { last = n; b = IN.a; } } out[0] = b; } else
+      if (live) { const reach = me.hero === 2 ? 300 : 115, t = s.p.find((p, i) => i && !p.out && p.st === 'move' && p.t > 25 && p.t < 60 && Math.abs(p.x - me.x) < 170); if (t && care && (n >> 6) % 2 < care * 2 && me.st !== 'move') b = t.x > me.x ? IN.L : IN.R; else if (d > reach) b = dir; if (n - last >= react) { last = n; if (d < reach + 15 || R() < 0.2) keep = [16, 16, 32, 16, 32, 64, 128][R() * 7 | 0] & allow || 16; } b |= n - last < 3 ? keep : 0; }
+      if (!(allow & 32)) me.worn = 0; if (!(allow & 128)) me.ucd = 9999; out[0] = b; step(s, out); sp?.tick(s, o => { c.add(s, o); }); if (duo) { duo.tick(s); if (s.p[0].hp <= 0 && duo.ready) { if (s.p[0].st === 'down') duo.trade(s); continue; } } for (let j = 1; j < 5; j++) { const p = s.p[j]; if (!p.out && p.hp <= 0 && p.st === 'down' && p.t > 78) p.out = true; }
+      const alive = s.p.filter((p, j) => j && !p.out && p.hp > 0).length, here = s.p.filter((p, j) => j && !p.out).length; if (me.hp <= 0) { lost++; break; } if (duel && stop && s.p[1].hp <= duel * stop) break; if (q.length + alive !== was) { was = q.length + alive; me.hp = Math.min(1000, me.hp + c.dare.mend); } const z = q[0]; if (z && (z.mourner ? here === 0 : here < Math.min(f.most, 3)) && c.place(s)) { q.shift(); c.add(s, z); } else if (!q.length && !here) break;
+    }
+    if (n >= 18000) console.log("STUCK", f.title, s.aim, JSON.stringify(s.p.map(p => [p.hero, p.hp, p.st, p.t, Math.round(p.x), p.inv, p.out, !!p.lure])), q.length); secs.push(n / 60); left += Math.max(0, s.p[0].hp);
+  }
+  secs.sort((a, b) => a - b); if (name === 'average') total += secs[RUNS >> 1]; console.log(`${name.padEnd(14)} ${part.padEnd(22)} ${f.title.padEnd(26)} ${Math.round(secs[0])}-${Math.round(secs[RUNS - 1])}s  lost ${lost} of ${RUNS}  health left ${Math.round(left / RUNS)}`);
+}
+const talk = PARTS.map(p => { let n = 0, c = 0; const see = (o: unknown): void => { if (Array.isArray(o)) { if (o.length >= 2 && o.length < 4 && typeof o[0] === 'string' && typeof o[1] === 'string') { n++; c += o[1].length; } else o.forEach(see); } else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (!['again', 'fail', 'short'].includes(k)) see(v); }; see(p.steps); return [p.name, n, Math.round(n * 0.9 + c / 14)]; });
+console.log('one average round of every fight:', Math.round(total), 's'); for (const t of talk) console.log('reading', t[0], t[1], 'lines', t[2], 's');
