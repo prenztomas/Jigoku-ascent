@@ -1,0 +1,18 @@
+// node test.cjs <path to the installed Jigoku Ascent.exe> <folder for pictures>. Starts the installed app the way a player does and looks at it.
+const { _electron } = require('playwright-core'); const [exe, pics] = process.argv.slice(2), t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', ...a);
+const must = (ok, what) => { if (!ok) throw Error('NOT OK: ' + what); log('ok', what); };
+(async () => {
+  const launch = () => _electron.launch({ executablePath: exe, args: process.env.FLAGS ? process.env.FLAGS.split(' ') : [], timeout: 90000 }); let a = await launch(), p = await a.firstWindow(); const bad = []; p.on('pageerror', e => bad.push(e.message)); p.on('response', r => { if (r.status() >= 400) bad.push(r.status() + ' ' + r.url()); });
+  log('graphics:', await p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return 'no webgl2'; const x = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER); }));
+  await p.waitForFunction(() => /Play the story|Continue/.test(document.querySelector('#title')?.textContent ?? ''), null, { timeout: 240000, polling: 1000 }).catch(() => {});
+  await p.screenshot({ path: pics + '/title.png', timeout: 90000 }).catch(e => log('no picture', e.message.slice(0, 90)));
+  const words = await p.evaluate(() => document.querySelector('#title .ls').innerText); must(/Play the story/.test(words) && /Quit game/.test(words), 'title menu'); must(await p.evaluate(() => isSecureContext && !!document.fullscreenElement), 'opens in full screen');
+  must(await p.evaluate(() => fetch('https://github.com').then(() => false, () => true)), 'stays offline');
+  const press = k => a.evaluate(({ BrowserWindow: B }, k) => B.getAllWindows()[0].webContents.sendInputEvent({ type: 'keyDown', keyCode: k }), k), full = () => a.evaluate(({ BrowserWindow: B }) => B.getAllWindows()[0].isFullScreen());
+  await press('F11'); await p.waitForTimeout(5000); must(!await full(), 'F11 leaves full screen'); await press('F11'); await p.waitForTimeout(5000); must(await full(), 'F11 goes back');
+  await p.evaluate(() => { localStorage.setItem('probe', '1'); [...document.querySelectorAll('#title .mode button')].find(b => b.textContent === 'Developer').click(); }); await p.fill('.askpw input', 'wrong'); await p.evaluate(() => document.querySelector('.askpw form').requestSubmit()); await p.waitForFunction(() => document.querySelector('.askpw .no')?.textContent, null, { timeout: 60000 }); must(/Try again/.test(await p.textContent('.askpw .no')), 'a wrong password is refused');
+  await p.evaluate(() => [...document.querySelectorAll('.askpw button')].find(b => b.textContent === 'Cancel').click()); await p.evaluate(() => [...document.querySelectorAll('#title .ls button')].find(b => /Play the story/.test(b.textContent)).click()); await p.waitForTimeout(25000); must(await p.evaluate(() => document.querySelector('#title').hidden), 'the story starts'); await p.screenshot({ path: pics + '/story.png', timeout: 90000 }).catch(e => log('no picture', e.message.slice(0, 90)));
+  must(!bad.length, 'no errors ' + bad.slice(0, 5).join(' | '));
+  const gone = new Promise(r => a.process().once('exit', () => r('closed'))); await p.evaluate(() => window.desktop.quit()).catch(() => {}); must(await Promise.race([gone, new Promise(r => setTimeout(r, 30000, 'stuck'))]) === 'closed', 'quits');
+  a = await launch(); p = await a.firstWindow(); must(await p.evaluate(() => localStorage.getItem('probe')) === '1', 'saves are still there after a restart'); await a.close(); log('ALL GOOD');
+})().catch(e => { console.log(e.message.slice(0, 1200)); process.exit(1); });

@@ -1,0 +1,63 @@
+name: Windows app
+
+# Builds the offline Windows app, installs it on a clean Windows machine and plays the start of it.
+on:
+  push:
+    branches: [claude/project-thread-8e7eua]
+
+permissions:
+  contents: read
+
+env:
+  ELECTRON: 45.8.3
+  ELECTRON_SHA256: ecd177071a451c969516cc945187ea1c9dcd5c95804c852081e8d36a994c7600
+  VERSION: 0.1.0
+
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+      - run: cd desktop && npm ci --no-audit --no-fund
+      - name: Get Electron
+        run: |
+          curl -sSLf -o electron.zip https://github.com/electron/electron/releases/download/v$ELECTRON/electron-v$ELECTRON-win32-x64.zip
+          echo "$ELECTRON_SHA256 *electron.zip" | sha256sum -c
+          7z x -y -bd -oelectron electron.zip > /dev/null
+      - name: Make the installer
+        run: |
+          N="/c/Program Files (x86)/NSIS/makensis.exe"; [ -f "$N" ] || choco install nsis -y --no-progress
+          MAKENSIS="$(cygpath -w "$N")" node desktop/build.mjs dist electron out $VERSION
+          sha256sum out/*.exe; ls -l out/*.exe
+      - name: Install
+        shell: pwsh
+        run: |
+          $p = Start-Process out\Jigoku-Ascent-Beta-Setup.exe -ArgumentList '/S' -PassThru -Wait; "exit $($p.ExitCode)"
+          foreach ($f in "$env:LOCALAPPDATA\Programs\Jigoku Ascent\Jigoku Ascent.exe", "$env:USERPROFILE\Desktop\Jigoku Ascent.lnk") { if (!(Test-Path $f)) { throw "missing $f" } }
+          (Get-Item "$env:LOCALAPPDATA\Programs\Jigoku Ascent\Jigoku Ascent.exe").VersionInfo | Format-List ProductName, ProductVersion
+      - name: Play
+        run: mkdir -p pictures && node desktop/test.cjs "$(cygpath -w "$LOCALAPPDATA")\\Programs\\Jigoku Ascent\\Jigoku Ascent.exe" pictures
+      - name: Uninstall
+        shell: pwsh
+        run: |
+          $d = "$env:LOCALAPPDATA\Programs\Jigoku Ascent"; Start-Process "$d\Uninstall.exe" -ArgumentList '/S' -Wait; Start-Sleep 8
+          if (Test-Path "$d\Jigoku Ascent.exe") { throw 'still there' }; "removed"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: pictures
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: out/Jigoku-Ascent-Beta-Setup.exe
+          compression-level: 0
+          retention-days: 3
