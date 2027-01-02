@@ -1,0 +1,25 @@
+name: Windows release draft
+
+# When desktop/RELEASE changes, takes the installer that passed the named test run, exactly as tested, and puts it in a hidden draft release.
+on:
+  push:
+    branches: [claude/project-thread-8e7eua]
+    paths: [desktop/RELEASE]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . desktop/RELEASE
+          [ "$(gh run view "$run" --json conclusion -q .conclusion)" = success ]
+          gh run download "$run" -D files
+          sha256sum files/installer/*.exe
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Jigoku Ascent for Windows, beta 0.1.0" --notes-file desktop/release-notes.md files/installer/*.exe files/pictures/*.png
